@@ -146,7 +146,7 @@ export function ElectricityForm({
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-6 rounded-2xl border border-transparent bg-card p-5 shadow-surface sm:p-6"
+      className="flex flex-col gap-6 rounded-2xl border border-transparent glass p-5 sm:p-6"
     >
       <input type="hidden" name="serviceId" value={serviceId} />
 

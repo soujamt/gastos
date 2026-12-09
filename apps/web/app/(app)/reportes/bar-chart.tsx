@@ -101,7 +101,7 @@ export function BarChart({
                           }}
                         />
                         {hover === id ? (
-                          <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 rounded-lg border bg-popover px-2.5 py-1.5 text-xs whitespace-nowrap text-popover-foreground shadow-md">
+                          <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 rounded-lg border border-transparent glass-overlay px-2.5 py-1.5 text-xs whitespace-nowrap text-popover-foreground">
                             <span className="font-medium">{group.label}</span>
                             <span className="mx-1.5 text-muted-foreground">
                               ·

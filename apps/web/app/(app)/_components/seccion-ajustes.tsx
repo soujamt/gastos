@@ -48,7 +48,7 @@ export function SeccionAjustes({
 
       <div
         className={cn(
-          "rounded-2xl border border-transparent bg-card px-5 py-5 shadow-surface sm:px-6 sm:py-6",
+          "rounded-2xl border border-transparent glass px-5 py-5 sm:px-6 sm:py-6",
           className
         )}
       >

@@ -20,8 +20,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     // El fondo claro de la app (--background); es lo que se ve al abrirla.
-    background_color: "#fafafa",
-    theme_color: "#fafafa",
+    background_color: "#f3f6fa",
+    theme_color: "#f3f6fa",
     categories: ["finance", "utilities"],
     icons: [
       { src: "/icon.png", sizes: "192x192", type: "image/png", purpose: "any" },

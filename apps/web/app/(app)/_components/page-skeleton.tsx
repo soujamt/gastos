@@ -59,7 +59,7 @@ export function PageSkeleton({
       {chart ? <Skeleton className="h-80 rounded-2xl" /> : null}
 
       {rows > 0 ? (
-        <div className="overflow-hidden rounded-2xl border border-transparent bg-card shadow-surface">
+        <div className="overflow-hidden rounded-2xl border border-transparent glass">
           <div className="flex items-center gap-3 border-b px-5 py-4 sm:px-6">
             <Skeleton className="h-4 w-32" />
           </div>

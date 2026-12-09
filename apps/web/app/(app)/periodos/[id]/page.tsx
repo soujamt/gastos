@@ -363,7 +363,7 @@ export default async function PeriodoWorkspacePage({
 
       {/* Resumen siempre visible, sobre las pestañas. En el celular es una
           grilla compacta para que las pestañas queden a mano. */}
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-border/70 shadow-surface sm:hidden">
+      <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-transparent glass sm:hidden [&>div]:border-border/70 [&>div:nth-child(-n+2)]:border-b [&>div:nth-child(odd)]:border-r">
         <ResumenDato
           etiqueta="Total a cobrar"
           valor={soles.format(totals.porCobrar)}
@@ -468,7 +468,7 @@ export default async function PeriodoWorkspacePage({
               </div>
             ) : null}
             {otherServices.length === 0 ? (
-              <div className="rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
+              <div className="rounded-2xl border border-dashed glass-soft p-8 text-center text-sm text-muted-foreground">
                 No hay servicios de monto fijo. Crea uno (por ejemplo, Agua) en{" "}
                 <Link href="/servicios" className="text-primary-text underline">
                   Servicios
@@ -492,7 +492,7 @@ export default async function PeriodoWorkspacePage({
 
           <TabsPanel value="estado" keepMounted>
             {statements.length === 0 ? (
-              <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
+              <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed glass-soft p-8 text-center text-sm text-muted-foreground">
                 <p>
                   Todavía no hay estados de cuenta: se arman solos al guardar
                   los cargos del período.
@@ -505,7 +505,7 @@ export default async function PeriodoWorkspacePage({
               </div>
             ) : (
               <>
-                <div className="overflow-hidden rounded-2xl border border-transparent bg-card shadow-surface">
+                <div className="overflow-hidden rounded-2xl border border-transparent glass">
                   <MobileList>
                     {statements.map((s) => {
                       const total =
@@ -602,7 +602,7 @@ export default async function PeriodoWorkspacePage({
           </TabsPanel>
 
           <TabsPanel value="pagos" keepMounted>
-            <div className="flex flex-col gap-4 rounded-2xl border border-transparent bg-card p-5 shadow-surface sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div className="flex flex-col gap-4 rounded-2xl border border-transparent glass p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
               <div>
                 <h2 className="font-semibold">¿Recibiste un abono?</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -623,7 +623,7 @@ export default async function PeriodoWorkspacePage({
               </FormDialog>
             </div>
             {payments.length > 0 ? (
-              <div className="overflow-hidden rounded-2xl border border-transparent bg-card shadow-surface">
+              <div className="overflow-hidden rounded-2xl border border-transparent glass">
                 <MobileList>
                   {payments.map((p) => (
                     <MobileListItem
@@ -744,7 +744,7 @@ function ResumenDato({
   nota?: string
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 bg-card px-4 py-3">
+    <div className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
       <dt className="text-xs text-muted-foreground">{etiqueta}</dt>
       <dd className="flex flex-wrap items-baseline gap-x-1.5 text-base font-semibold tracking-[-0.02em] tabular-nums">
         {valor}

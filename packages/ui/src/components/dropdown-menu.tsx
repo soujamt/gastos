@@ -34,7 +34,7 @@ function DropdownMenuContent({
       >
         <Menu.Popup
           className={cn(
-            "min-w-48 origin-[var(--transform-origin)] rounded-xl border border-transparent bg-popover p-1.5 text-popover-foreground shadow-overlay outline-none",
+            "min-w-48 origin-[var(--transform-origin)] rounded-xl border border-transparent glass-overlay p-1.5 text-popover-foreground outline-none",
             "transition-opacity duration-150 ease-out data-ending-style:opacity-0 data-ending-style:duration-100 data-starting-style:opacity-0",
             "motion-safe:transition-[opacity,scale] motion-safe:data-ending-style:scale-[0.98] motion-safe:data-starting-style:scale-[0.98]",
             className

@@ -25,7 +25,7 @@ export function BarraGuardado({
   etiqueta?: string
 }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 mt-2 flex flex-col gap-3 border-t bg-background/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:-mx-8 lg:px-8 [@media(prefers-reduced-transparency:reduce)]:bg-background">
+    <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mt-2 flex flex-col gap-3 rounded-2xl border border-transparent glass-overlay px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:pl-5">
       <p className="text-sm text-muted-foreground" aria-live="polite">
         {hayCambios ? (
           <span className="font-medium text-foreground">{pendiente}</span>

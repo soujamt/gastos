@@ -244,7 +244,7 @@ export default async function DashboardPage() {
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] shadow-[inset_0_1px_0_oklch(1_0_0/0.12)]"
+            className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] shadow-[inset_0_0_0_1px_oklch(1_0_0/0.08),inset_0_1px_0_oklch(1_0_0/0.24)]"
           />
           <div className="relative">
             <div className="flex items-start justify-between gap-4">
@@ -495,7 +495,7 @@ export default async function DashboardPage() {
                                 variant: "ghost",
                                 size: "icon-sm",
                               }),
-                              "relative z-10 text-muted-foreground hover:bg-background"
+                              "relative z-10 text-muted-foreground hover:bg-[var(--glass-lens)]"
                             )}
                           >
                             <IconoMensajeCobro />

@@ -94,7 +94,7 @@ export function OtherChargesForm({
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-5 rounded-2xl border border-transparent bg-card p-5 shadow-surface sm:p-6"
+      className="flex flex-col gap-5 rounded-2xl border border-transparent glass p-5 sm:p-6"
     >
       {equal.length > 0 ? (
         <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/[0.06] p-4">

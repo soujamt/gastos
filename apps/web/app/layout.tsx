@@ -30,8 +30,8 @@ export const metadata: Metadata = {
 // La barra del navegador (y la de estado, instalada) toma el fondo de la app.
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f0f0f" },
+    { media: "(prefers-color-scheme: light)", color: "#f3f6fa" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0c11" },
   ],
 }
 

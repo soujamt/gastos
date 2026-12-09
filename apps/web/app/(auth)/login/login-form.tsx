@@ -31,7 +31,7 @@ export function LoginForm() {
         </p>
       </div>
 
-      <div className="mt-8 animate-enter rounded-2xl border border-transparent bg-card p-5 shadow-surface [animation-delay:100ms] sm:p-7">
+      <div className="mt-8 animate-enter rounded-2xl border border-transparent glass p-5 [animation-delay:100ms] sm:p-7">
         <form action={formAction} className="flex flex-col gap-4">
           <FloatingInput
             id="email"
