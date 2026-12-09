@@ -1,4 +1,6 @@
-import { RiShieldUserLine, RiUserSettingsLine } from "@remixicon/react"
+import {
+  IconoUsuarios,
+} from "@workspace/ui/components/iconos"
 
 import { AvatarLabel } from "@workspace/ui/components/avatar"
 import { StatusDot } from "@workspace/ui/components/status-dot"
@@ -62,11 +64,11 @@ export default async function UsuariosPage() {
       <DataPanel
         meta={[
           {
-            icon: RiUserSettingsLine,
+            icon: IconoUsuarios,
             label: `${users.length} ${users.length === 1 ? "usuario" : "usuarios"}`,
           },
           {
-            icon: RiShieldUserLine,
+            icon: IconoUsuarios,
             label: `${adminCount} ${adminCount === 1 ? "administrador" : "administradores"}`,
           },
         ]}

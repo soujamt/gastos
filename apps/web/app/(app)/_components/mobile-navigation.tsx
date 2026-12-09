@@ -2,7 +2,9 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { RiMenu2Line } from "@remixicon/react"
+import {
+  IconoMenu,
+} from "@workspace/ui/components/iconos"
 
 import {
   Dialog,
@@ -33,7 +35,7 @@ export function MobileNavigation({ isAdmin = true }: { isAdmin?: boolean }) {
         aria-label="Abrir navegación"
         className="flex size-10 items-center justify-center rounded-xl transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:hidden"
       >
-        <RiMenu2Line className="size-5" />
+        <IconoMenu className="size-5" />
       </DialogTrigger>
       <DialogPortal>
         <DialogBackdrop />

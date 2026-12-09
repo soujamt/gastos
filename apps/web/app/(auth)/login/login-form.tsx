@@ -1,7 +1,9 @@
 "use client"
 
 import { useActionState } from "react"
-import { RiArrowRightLine } from "@remixicon/react"
+import {
+  IconoFlechaDerecha,
+} from "@workspace/ui/components/iconos"
 
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
@@ -64,7 +66,7 @@ export function LoginForm() {
             size="lg"
           >
             {pending ? "Ingresando…" : "Ingresar"}
-            {!pending ? <RiArrowRightLine /> : null}
+            {!pending ? <IconoFlechaDerecha /> : null}
           </Button>
         </form>
       </div>

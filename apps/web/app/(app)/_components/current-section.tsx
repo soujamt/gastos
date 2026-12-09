@@ -1,7 +1,9 @@
 "use client"
 
 import { usePathname } from "next/navigation"
-import { RiArrowRightSLine } from "@remixicon/react"
+import {
+  IconoChevronDerecha,
+} from "@workspace/ui/components/iconos"
 
 import { navGroups } from "./sidebar-nav"
 
@@ -25,7 +27,7 @@ export function CurrentSection() {
       className="hidden items-center gap-1.5 text-sm md:flex"
     >
       <span className="text-muted-foreground">{group.label}</span>
-      <RiArrowRightSLine
+      <IconoChevronDerecha
         aria-hidden="true"
         className="size-4 text-muted-foreground/60"
       />

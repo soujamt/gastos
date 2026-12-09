@@ -1,6 +1,9 @@
 "use client"
 
-import { RiMoonLine, RiSunLine } from "@remixicon/react"
+import {
+  IconoLuna,
+  IconoSol,
+} from "@workspace/ui/components/iconos"
 import { useTheme } from "next-themes"
 
 import { Button } from "@workspace/ui/components/button"
@@ -15,8 +18,8 @@ export function ThemeToggle() {
       aria-label="Cambiar tema"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
-      <RiSunLine className="hidden dark:block" />
-      <RiMoonLine className="block dark:hidden" />
+      <IconoSol className="hidden dark:block" />
+      <IconoLuna className="block dark:hidden" />
     </Button>
   )
 }

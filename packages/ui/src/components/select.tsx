@@ -2,7 +2,11 @@
 
 import * as React from "react"
 import { Select as SelectPrimitive } from "@base-ui/react/select"
-import { RiArrowDownSLine, RiArrowUpSLine, RiCheckLine } from "@remixicon/react"
+import {
+  IconoCheck,
+  IconoChevronAbajo,
+  IconoChevronArriba,
+} from "@workspace/ui/components/iconos"
 
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -137,7 +141,7 @@ function Select({
           className="min-w-0 flex-1 truncate data-placeholder:text-muted-foreground"
         />
         <SelectPrimitive.Icon className="flex size-5 shrink-0 items-center justify-center text-muted-foreground transition-transform duration-200 group-data-popup-open:rotate-180 group-data-popup-open:text-foreground">
-          <RiArrowDownSLine className="size-5" />
+          <IconoChevronAbajo className="size-5" />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
 
@@ -150,7 +154,7 @@ function Select({
         >
           <SelectPrimitive.Popup className="min-w-[var(--anchor-width)] origin-[var(--transform-origin)] overflow-hidden rounded-xl border border-transparent bg-popover text-popover-foreground shadow-overlay transition-opacity duration-150 ease-out outline-none data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100 data-starting-style:scale-[0.98] data-starting-style:opacity-0 motion-safe:transition-[opacity,scale]">
             <SelectPrimitive.ScrollUpArrow className="sticky top-0 z-10 flex h-7 w-full items-center justify-center border-b bg-popover/95 text-muted-foreground backdrop-blur">
-              <RiArrowUpSLine className="size-4" />
+              <IconoChevronArriba className="size-4" />
             </SelectPrimitive.ScrollUpArrow>
             <SelectPrimitive.List className="max-h-[min(var(--available-height),18rem)] scroll-py-1 overflow-y-auto overscroll-contain p-1.5">
               {options.map((option) => (
@@ -162,7 +166,7 @@ function Select({
                   className="grid min-h-10 cursor-default grid-cols-[1.25rem_1fr] items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-40"
                 >
                   <SelectPrimitive.ItemIndicator className="col-start-1 flex size-5 items-center justify-center text-primary-text">
-                    <RiCheckLine className="size-4" />
+                    <IconoCheck className="size-4" />
                   </SelectPrimitive.ItemIndicator>
                   <SelectPrimitive.ItemText className="col-start-2 truncate">
                     {option.label}
@@ -171,7 +175,7 @@ function Select({
               ))}
             </SelectPrimitive.List>
             <SelectPrimitive.ScrollDownArrow className="sticky bottom-0 z-10 flex h-7 w-full items-center justify-center border-t bg-popover/95 text-muted-foreground backdrop-blur">
-              <RiArrowDownSLine className="size-4" />
+              <IconoChevronAbajo className="size-4" />
             </SelectPrimitive.ScrollDownArrow>
           </SelectPrimitive.Popup>
         </SelectPrimitive.Positioner>

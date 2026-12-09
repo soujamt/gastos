@@ -1,4 +1,7 @@
-import { RiBrush3Line, RiInformationLine } from "@remixicon/react"
+import {
+  IconoApariencia,
+  IconoInfo,
+} from "@workspace/ui/components/iconos"
 
 import {
   Card,
@@ -25,7 +28,7 @@ export default async function ConfiguracionPage() {
       <Card>
         <CardHeader className="flex-row items-start gap-3">
           <span className="flex size-10 items-center justify-center rounded-xl bg-primary/15 text-primary-text">
-            <RiBrush3Line className="size-5" />
+            <IconoApariencia className="size-5" />
           </span>
           <div>
             <CardTitle className="text-base">Apariencia</CardTitle>
@@ -40,7 +43,7 @@ export default async function ConfiguracionPage() {
       </Card>
 
       <div className="flex items-start gap-3 rounded-2xl border border-transparent bg-card p-5 text-sm shadow-surface">
-        <RiInformationLine className="mt-0.5 size-5 shrink-0 text-primary-text" />
+        <IconoInfo className="mt-0.5 size-5 shrink-0 text-primary-text" />
         <div>
           <p className="font-medium">Un solo color de marca</p>
           <p className="mt-1 leading-6 text-muted-foreground">

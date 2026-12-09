@@ -2,7 +2,9 @@
 
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
-import { RiCloseLine } from "@remixicon/react"
+import {
+  IconoCerrar,
+} from "@workspace/ui/components/iconos"
 
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -98,7 +100,7 @@ function DialogCloseButton() {
       aria-label="Cerrar"
       className="absolute top-4 right-4 flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <RiCloseLine className="size-5" />
+      <IconoCerrar className="size-5" />
     </DialogPrimitive.Close>
   )
 }

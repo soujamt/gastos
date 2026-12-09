@@ -1,7 +1,10 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { RiAddLine, RiEditLine } from "@remixicon/react"
+import {
+  IconoAgregar,
+  IconoEditar,
+} from "@workspace/ui/components/iconos"
 
 import { buttonVariants } from "@workspace/ui/components/button"
 import {
@@ -33,7 +36,7 @@ export function FormDialog({
   label: string
   className?: string
 }) {
-  const Icon = mode === "create" ? RiAddLine : RiEditLine
+  const Icon = mode === "create" ? IconoAgregar : IconoEditar
 
   return (
     <Dialog>

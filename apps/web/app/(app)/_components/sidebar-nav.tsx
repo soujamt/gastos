@@ -1,37 +1,29 @@
 "use client"
 
-import type { RemixiconComponentType } from "@remixicon/react"
+import type { Icono } from "@workspace/ui/components/iconos"
+import {
+  IconoApariencia,
+  IconoCalendario,
+  IconoDashboard,
+  IconoDinero,
+  IconoFamilias,
+  IconoLecturas,
+  IconoPagos,
+  IconoReportes,
+  IconoServicios,
+  IconoUsuarios,
+} from "@workspace/ui/components/iconos"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import {
-  RiBarChartFill,
-  RiBarChartLine,
-  RiCalendar2Fill,
-  RiCalendar2Line,
-  RiDashboardFill,
-  RiDashboardLine,
-  RiFlashlightFill,
-  RiFlashlightLine,
-  RiGroupFill,
-  RiGroupLine,
-  RiMoneyDollarCircleFill,
-  RiMoneyDollarCircleLine,
-  RiSettings3Fill,
-  RiSettings3Line,
-  RiSpeedUpFill,
-  RiSpeedUpLine,
-  RiUserSettingsFill,
-  RiUserSettingsLine,
-} from "@remixicon/react"
 
 import { cn } from "@workspace/ui/lib/utils"
 
 type NavItem = {
   href: string
   label: string
-  icon: RemixiconComponentType
+  icon: Icono
   /** Variante rellena: marca el módulo activo; el contorno es el reposo. */
-  activeIcon: RemixiconComponentType
+  activeIcon: Icono
   adminOnly?: boolean
 }
 
@@ -42,48 +34,48 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
       {
         href: "/",
         label: "Dashboard",
-        icon: RiDashboardLine,
-        activeIcon: RiDashboardFill,
+        icon: IconoDashboard,
+        activeIcon: IconoDashboard,
       },
       {
         href: "/periodos",
         label: "Períodos",
-        icon: RiCalendar2Line,
-        activeIcon: RiCalendar2Fill,
+        icon: IconoCalendario,
+        activeIcon: IconoCalendario,
         adminOnly: true,
       },
       {
         href: "/familias",
         label: "Familias",
-        icon: RiGroupLine,
-        activeIcon: RiGroupFill,
+        icon: IconoFamilias,
+        activeIcon: IconoFamilias,
         adminOnly: true,
       },
       {
         href: "/servicios",
         label: "Servicios",
-        icon: RiFlashlightLine,
-        activeIcon: RiFlashlightFill,
+        icon: IconoServicios,
+        activeIcon: IconoServicios,
         adminOnly: true,
       },
       {
         href: "/lecturas",
         label: "Lecturas",
-        icon: RiSpeedUpLine,
-        activeIcon: RiSpeedUpFill,
+        icon: IconoLecturas,
+        activeIcon: IconoLecturas,
         adminOnly: true,
       },
       {
         href: "/pagos",
         label: "Pagos",
-        icon: RiMoneyDollarCircleLine,
-        activeIcon: RiMoneyDollarCircleFill,
+        icon: IconoDinero,
+        activeIcon: IconoPagos,
       },
       {
         href: "/reportes",
         label: "Reportes",
-        icon: RiBarChartLine,
-        activeIcon: RiBarChartFill,
+        icon: IconoReportes,
+        activeIcon: IconoReportes,
       },
     ],
   },
@@ -93,15 +85,15 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
       {
         href: "/usuarios",
         label: "Usuarios",
-        icon: RiUserSettingsLine,
-        activeIcon: RiUserSettingsFill,
+        icon: IconoUsuarios,
+        activeIcon: IconoUsuarios,
         adminOnly: true,
       },
       {
         href: "/configuracion",
         label: "Configuración",
-        icon: RiSettings3Line,
-        activeIcon: RiSettings3Fill,
+        icon: IconoApariencia,
+        activeIcon: IconoApariencia,
         adminOnly: true,
       },
     ],

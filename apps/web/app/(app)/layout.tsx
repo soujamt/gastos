@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation"
-import { RiLogoutBoxRLine } from "@remixicon/react"
+import {
+  IconoSalir,
+} from "@workspace/ui/components/iconos"
 
 import { Avatar } from "@workspace/ui/components/avatar"
 
@@ -80,7 +82,7 @@ export default async function AppLayout({
                 title="Cerrar sesión"
                 className="flex size-9 items-center justify-center rounded-lg text-sidebar-foreground/60 transition-colors outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <RiLogoutBoxRLine className="size-[18px]" />
+                <IconoSalir className="size-[18px]" />
               </button>
             </form>
           </div>

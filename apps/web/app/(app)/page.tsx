@@ -1,15 +1,15 @@
 import Link from "next/link"
 import {
-  RiArrowRightLine,
-  RiBankCardLine,
-  RiBarChartLine,
-  RiCalendar2Line,
-  RiFileList3Line,
-  RiFlashlightLine,
-  RiGroupLine,
-  RiMoneyDollarCircleLine,
-  RiPulseLine,
-} from "@remixicon/react"
+  IconoActividad,
+  IconoCalendario,
+  IconoDinero,
+  IconoFamilias,
+  IconoFlechaDerecha,
+  IconoLista,
+  IconoReportes,
+  IconoServicios,
+  IconoTarjeta,
+} from "@workspace/ui/components/iconos"
 
 import { auth } from "@/auth"
 import { Avatar } from "@workspace/ui/components/avatar"
@@ -99,20 +99,20 @@ export default async function DashboardPage() {
       label: "Familias activas",
       value: families,
       detail: "participan del reparto",
-      icon: RiGroupLine,
+      icon: IconoFamilias,
     },
     {
       label: "Servicios activos",
       value: services,
       detail: "configurados",
-      icon: RiFlashlightLine,
+      icon: IconoServicios,
     },
     {
       label: "Períodos abiertos",
       value: openPeriods,
       detail:
         openPeriods === 1 ? "requiere seguimiento" : "requieren seguimiento",
-      icon: RiCalendar2Line,
+      icon: IconoCalendario,
     },
   ]
 
@@ -129,19 +129,19 @@ export default async function DashboardPage() {
           detail: latestPeriod
             ? "Lecturas, cargos y pagos"
             : "Comienza el control mensual",
-          icon: RiCalendar2Line,
+          icon: IconoCalendario,
         },
         {
           href: "/pagos",
           label: "Conciliar pagos",
           detail: `${recentPayments.length} movimientos recientes`,
-          icon: RiMoneyDollarCircleLine,
+          icon: IconoDinero,
         },
         {
           href: "/familias",
           label: "Validar participantes",
           detail: `${families} familias activas`,
-          icon: RiGroupLine,
+          icon: IconoFamilias,
         },
       ]
     : [
@@ -154,7 +154,7 @@ export default async function DashboardPage() {
                   Number(ownStatement.balance) > 0
                     ? `${latestPeriod.label} · saldo ${soles.format(Number(ownStatement.balance))}`
                     : `${latestPeriod.label} · al día`,
-                icon: RiFileList3Line,
+                icon: IconoLista,
               },
             ]
           : []),
@@ -162,13 +162,13 @@ export default async function DashboardPage() {
           href: "/pagos",
           label: isFamily ? "Ver mis pagos" : "Ver pagos",
           detail: `${recentPayments.length} movimientos recientes`,
-          icon: RiMoneyDollarCircleLine,
+          icon: IconoDinero,
         },
         {
           href: "/reportes",
           label: "Ver reportes",
           detail: "Consumo y saldos por período",
-          icon: RiBarChartLine,
+          icon: IconoReportes,
         },
       ]
 
@@ -225,7 +225,7 @@ export default async function DashboardPage() {
                 </p>
               </div>
               <div className="flex size-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15 ring-inset">
-                <RiBankCardLine className="size-5" />
+                <IconoTarjeta className="size-5" />
               </div>
             </div>
 
@@ -268,7 +268,7 @@ export default async function DashboardPage() {
                   Lo que conviene revisar ahora
                 </p>
               </div>
-              <RiPulseLine className="size-5 text-muted-foreground" />
+              <IconoActividad className="size-5 text-muted-foreground" />
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
@@ -289,7 +289,7 @@ export default async function DashboardPage() {
                     {item.detail}
                   </span>
                 </span>
-                <RiArrowRightLine className="size-4 text-muted-foreground transition-[translate,color] duration-150 ease-out group-hover:text-foreground motion-safe:group-hover:translate-x-0.5" />
+                <IconoFlechaDerecha className="size-4 text-muted-foreground transition-[translate,color] duration-150 ease-out group-hover:text-foreground motion-safe:group-hover:translate-x-0.5" />
               </Link>
             ))}
           </CardContent>
@@ -327,7 +327,7 @@ export default async function DashboardPage() {
               )}
             >
               Ver todos
-              <RiArrowRightLine />
+              <IconoFlechaDerecha />
             </Link>
           </CardHeader>
           <CardContent>
@@ -339,7 +339,7 @@ export default async function DashboardPage() {
                     className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
                   >
                     <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                      <RiMoneyDollarCircleLine className="size-5" />
+                      <IconoDinero className="size-5" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">
@@ -384,7 +384,7 @@ export default async function DashboardPage() {
                 )}
               >
                 Ver período
-                <RiArrowRightLine />
+                <IconoFlechaDerecha />
               </Link>
             </CardHeader>
             <CardContent>

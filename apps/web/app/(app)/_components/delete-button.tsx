@@ -1,7 +1,10 @@
 "use client"
 
 import { useRef } from "react"
-import { RiAlertLine, RiDeleteBinLine } from "@remixicon/react"
+import {
+  IconoAlerta,
+  IconoEliminar,
+} from "@workspace/ui/components/iconos"
 
 import {
   AlertDialog,
@@ -38,13 +41,13 @@ export function DeleteButton({
           "text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         )}
       >
-        <RiDeleteBinLine />
+        <IconoEliminar />
       </AlertDialogTrigger>
       <AlertDialogPortal>
         <AlertDialogBackdrop />
         <AlertDialogPopup>
           <div className="flex size-11 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
-            <RiAlertLine className="size-5" />
+            <IconoAlerta className="size-5" />
           </div>
           <AlertDialogTitle className="mt-4 text-lg font-semibold tracking-[-0.02em]">
             ¿Eliminar registro?

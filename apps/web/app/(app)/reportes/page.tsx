@@ -1,10 +1,10 @@
 import {
-  RiBarChartLine,
-  RiFlashlightLine,
-  RiMoneyDollarCircleLine,
-  RiPieChartLine,
-  RiTimeLine,
-} from "@remixicon/react"
+  IconoDinero,
+  IconoReloj,
+  IconoReportes,
+  IconoServicios,
+  IconoTorta,
+} from "@workspace/ui/components/iconos"
 
 import { EmptyState } from "@workspace/ui/components/empty-state"
 import { Stat } from "@workspace/ui/components/stat"
@@ -45,7 +45,7 @@ function Panel({
   children,
 }: {
   title: string
-  icon: typeof RiBarChartLine
+  icon: typeof IconoReportes
   children: React.ReactNode
 }) {
   return (
@@ -96,7 +96,7 @@ export default async function ReportesPage() {
           description="Consumo, morosidad y estados de cuenta por familia."
         />
         <EmptyState
-          icon={RiBarChartLine}
+          icon={IconoReportes}
           title="Aún no hay datos"
           description="Registra al menos un período con su consumo para ver los reportes."
         />
@@ -217,19 +217,19 @@ export default async function ReportesPage() {
     {
       label: "Cargos del histórico",
       value: soles.format(totalBilled),
-      icon: RiBarChartLine,
+      icon: IconoReportes,
       hint: `${periods.length} períodos registrados`,
     },
     {
       label: "Cobrado",
       value: soles.format(totalPaid),
-      icon: RiMoneyDollarCircleLine,
+      icon: IconoDinero,
       hint: "Suma de todos los abonos",
     },
     {
       label: `Pendiente · ${latest?.label ?? "—"}`,
       value: soles.format(pending),
-      icon: RiTimeLine,
+      icon: IconoReloj,
       hint: previous ? `vs ${previous.label}` : undefined,
       // Que suba lo pendiente es una mala señal.
       delta: pendingVar
@@ -248,7 +248,7 @@ export default async function ReportesPage() {
     {
       label: `Consumo · ${latest?.label ?? "—"}`,
       value: `${lastKwh} kWh`,
-      icon: RiFlashlightLine,
+      icon: IconoServicios,
       hint: previous ? `vs ${previous.label}` : undefined,
       // Consumir menos luz también es una buena señal.
       delta: kwhVar
@@ -287,7 +287,7 @@ export default async function ReportesPage() {
         ))}
       </div>
 
-      <Panel title="Consumo por familia (kWh)" icon={RiFlashlightLine}>
+      <Panel title="Consumo por familia (kWh)" icon={IconoServicios}>
         <BarChart
           groups={rows.map((r) => ({ label: r.short, values: r.kwhByFamily }))}
           series={series}
@@ -295,7 +295,7 @@ export default async function ReportesPage() {
         />
       </Panel>
 
-      <Panel title="Recibo mensual de luz" icon={RiBarChartLine}>
+      <Panel title="Recibo mensual de luz" icon={IconoReportes}>
         <BarChart
           groups={rows.map((r) => ({
             label: r.short,
@@ -308,7 +308,7 @@ export default async function ReportesPage() {
         />
       </Panel>
 
-      <Panel title="Detalle por período" icon={RiPieChartLine}>
+      <Panel title="Detalle por período" icon={IconoTorta}>
         <div className="overflow-hidden rounded-xl border">
           <Table>
             <TableHeader>
@@ -345,7 +345,7 @@ export default async function ReportesPage() {
         </div>
       </Panel>
 
-      <Panel title={`Morosidad · ${latest?.label ?? ""}`} icon={RiPieChartLine}>
+      <Panel title={`Morosidad · ${latest?.label ?? ""}`} icon={IconoTorta}>
         <div className="overflow-hidden rounded-xl border">
           <Table>
             <TableHeader>

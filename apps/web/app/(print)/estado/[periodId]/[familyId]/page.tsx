@@ -1,6 +1,8 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { RiArrowLeftLine } from "@remixicon/react"
+import {
+  IconoFlechaIzquierda,
+} from "@workspace/ui/components/iconos"
 
 import { buttonVariants } from "@workspace/ui/components/button"
 import {
@@ -75,7 +77,7 @@ export default async function EstadoDeCuentaPage({
           href={isAdmin ? `/periodos/${periodId}` : "/"}
           className={buttonVariants({ variant: "outline", size: "sm" })}
         >
-          <RiArrowLeftLine className="size-4" />
+          <IconoFlechaIzquierda className="size-4" />
           Volver
         </Link>
         <PrintButton />

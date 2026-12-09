@@ -1,7 +1,11 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
-import { RiCheckLine, RiMoonLine, RiSunLine } from "@remixicon/react"
+import {
+  IconoCheck,
+  IconoLuna,
+  IconoSol,
+} from "@workspace/ui/components/iconos"
 import { useTheme } from "next-themes"
 
 import { cn } from "@workspace/ui/lib/utils"
@@ -15,7 +19,7 @@ const modes = [
   {
     id: "light",
     label: "Claro",
-    icon: RiSunLine,
+    icon: IconoSol,
     canvas: "bg-[oklch(0.962_0_0)]",
     panel: "bg-white",
     line: "bg-[oklch(0.88_0_0)]",
@@ -23,7 +27,7 @@ const modes = [
   {
     id: "dark",
     label: "Oscuro",
-    icon: RiMoonLine,
+    icon: IconoLuna,
     canvas: "bg-[oklch(0.145_0_0)]",
     panel: "bg-[oklch(0.2_0_0)]",
     line: "bg-[oklch(0.32_0_0)]",
@@ -92,7 +96,7 @@ export function AppearanceSettings() {
                 <Icon className="size-4" />
                 {mode.label}
                 {selected ? (
-                  <RiCheckLine className="ml-auto size-4 text-primary-text" />
+                  <IconoCheck className="ml-auto size-4 text-primary-text" />
                 ) : null}
               </span>
             </button>

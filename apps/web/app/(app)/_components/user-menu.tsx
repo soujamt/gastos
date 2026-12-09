@@ -1,6 +1,8 @@
 "use client"
 
-import { RiLogoutBoxRLine } from "@remixicon/react"
+import {
+  IconoSalir,
+} from "@workspace/ui/components/iconos"
 
 import { Avatar } from "@workspace/ui/components/avatar"
 import { Button } from "@workspace/ui/components/button"
@@ -26,7 +28,7 @@ export function UserMenu({ email, role }: { email: string; role: Role }) {
           size="icon"
           aria-label="Cerrar sesión"
         >
-          <RiLogoutBoxRLine />
+          <IconoSalir />
         </Button>
       </form>
     </div>
