@@ -18,21 +18,29 @@ export function LoginForm() {
   const [error, formAction, pending] = useActionState(login, undefined)
 
   return (
-    <div className="w-full max-w-md">
-      <div className="animate-enter">
+    <div className="relative w-full max-w-md">
+      {/* Luces detrás de la tarjeta: el vidrio esmerilado deja ver su color. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 -right-20 -z-10 size-80 animate-enter rounded-full bg-[radial-gradient(closest-side,var(--orb-1)_30%,transparent)] sm:-right-28 sm:size-96"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-20 -left-20 -z-10 size-72 animate-enter rounded-full bg-[radial-gradient(closest-side,var(--orb-2)_30%,transparent)] [animation-delay:100ms] sm:-left-28 sm:size-80"
+      />
+
+      <div className="animate-enter rounded-3xl border border-transparent glass p-6 [--glass-blur:32px] [--glass-shadow:var(--glass-shadow-overlay)] [animation-delay:100ms] sm:p-8">
         <p className="text-[11px] font-bold tracking-[0.13em] text-primary-text uppercase">
           Bienvenido de nuevo
         </p>
-        <h2 className="mt-2 text-3xl font-semibold tracking-[-0.045em]">
+        <h1 className="mt-2 text-[1.75rem] leading-tight font-semibold tracking-[-0.04em]">
           Ingresa a tu cuenta
-        </h2>
+        </h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           Usa tus credenciales para continuar al panel de administración.
         </p>
-      </div>
 
-      <div className="mt-8 animate-enter rounded-2xl border border-transparent glass p-5 [animation-delay:100ms] sm:p-7">
-        <form action={formAction} className="flex flex-col gap-4">
+        <form action={formAction} className="mt-7 flex flex-col gap-4">
           <FloatingInput
             id="email"
             name="email"
@@ -74,7 +82,8 @@ export function LoginForm() {
           </Button>
         </form>
       </div>
-      <p className="mt-5 animate-enter text-center text-xs text-muted-foreground [animation-delay:200ms]">
+      <p className="mt-6 animate-enter text-center text-xs leading-5 text-balance text-muted-foreground [animation-delay:200ms]">
+        <IconoCandado className="mr-1 inline size-3.5 align-[-2px]" />
         Tu sesión está protegida y es exclusiva para usuarios autorizados.
       </p>
     </div>

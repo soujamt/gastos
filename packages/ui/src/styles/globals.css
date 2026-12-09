@@ -170,6 +170,11 @@
   );
   --ambient-2: oklch(0.82 0.1 245 / 0.4);
   --ambient-3: oklch(0.85 0.09 330 / 0.32);
+  /* Luces de las pantallas de entrada (login): manchas de color detrás del
+     vidrio para que se note el esmerilado. Nunca detrás de texto suelto. */
+  --orb-1: color-mix(in oklch, var(--primary) 65%, white);
+  --orb-2: oklch(0.8 0.13 300);
+  --orb-3: oklch(0.85 0.11 195);
 }
 
 .dark {
@@ -237,6 +242,9 @@
   );
   --ambient-2: oklch(0.45 0.14 260 / 0.4);
   --ambient-3: oklch(0.42 0.14 320 / 0.3);
+  --orb-1: color-mix(in oklch, var(--primary) 55%, black);
+  --orb-2: oklch(0.4 0.15 300);
+  --orb-3: oklch(0.42 0.11 210);
 }
 
 /* La barra lateral vive dentro de un ámbito .dark (sus colores de marca son
