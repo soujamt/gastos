@@ -58,6 +58,7 @@
   --shadow-surface-hover: var(--elevation-surface-hover);
   --shadow-hero: var(--elevation-hero);
   --shadow-overlay: var(--elevation-overlay);
+  --shadow-panel: var(--elevation-panel);
   /* Curvas más firmes que las de Tailwind: la respuesta se nota desde el
      primer cuadro, en vez de arrancar lento. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -108,6 +109,9 @@
   --elevation-overlay:
     0 0 0 1px oklch(0 0 0 / 0.06), 0 8px 16px -4px oklch(0 0 0 / 0.08),
     0 24px 48px -12px oklch(0 0 0 / 0.2);
+  /* El lienzo de contenido sobre la carcasa oscura de la barra lateral. */
+  --elevation-panel:
+    0 0 0 1px oklch(0 0 0 / 0.08), 0 8px 24px -12px oklch(0 0 0 / 0.4);
   /* Lienzo de la app: la barra lateral y el fondo sobre el que flota el panel
      de contenido. Sigue al tema: gris claro en claro, casi negro en oscuro. */
   --sidebar: oklch(0.962 0 0);
@@ -161,6 +165,7 @@
   --elevation-hero: 0 0 0 1px oklch(1 0 0 / 0.08);
   --elevation-overlay:
     0 0 0 1px oklch(1 0 0 / 0.1), 0 24px 48px -12px oklch(0 0 0 / 0.6);
+  --elevation-panel: 0 0 0 1px oklch(1 0 0 / 0.06);
 }
 
 @layer base {
