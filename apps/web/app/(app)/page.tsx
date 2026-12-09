@@ -22,6 +22,7 @@ import {
 } from "@workspace/ui/components/card"
 import { Stat } from "@workspace/ui/components/stat"
 import { cn } from "@workspace/ui/lib/utils"
+import { carryOverPreview, suggestNextPeriod } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
 import { familyFilter, getViewer } from "@/lib/viewer"
 
@@ -44,31 +45,41 @@ export default async function DashboardPage() {
   const session = await auth()
   const { familyScope, isAdmin, isFamily } = await getViewer()
 
-  const [families, services, openPeriods, latestPeriod, recentPayments] =
-    await Promise.all([
-      prisma.family.count({ where: { active: true } }),
-      prisma.service.count({ where: { active: true } }),
-      prisma.period.count({ where: { status: "OPEN" } }),
-      prisma.period.findFirst({
-        orderBy: [{ year: "desc" }, { month: "desc" }],
-        include: {
-          // Rol FAMILY: el resumen se limita a su propio estado de cuenta.
-          statements: {
-            where: familyFilter(familyScope),
-            include: { family: { select: { name: true, order: true } } },
-          },
+  const [
+    families,
+    services,
+    openPeriods,
+    latestPeriod,
+    recentPayments,
+    suggested,
+    carryOver,
+  ] = await Promise.all([
+    prisma.family.count({ where: { active: true } }),
+    prisma.service.count({ where: { active: true } }),
+    prisma.period.count({ where: { status: "OPEN" } }),
+    prisma.period.findFirst({
+      orderBy: [{ year: "desc" }, { month: "desc" }],
+      include: {
+        // Rol FAMILY: el resumen se limita a su propio estado de cuenta.
+        statements: {
+          where: familyFilter(familyScope),
+          include: { family: { select: { name: true, order: true } } },
         },
-      }),
-      prisma.payment.findMany({
-        where: familyFilter(familyScope),
-        orderBy: { paidAt: "desc" },
-        take: 4,
-        include: {
-          family: { select: { name: true } },
-          period: { select: { id: true, label: true } },
-        },
-      }),
-    ])
+      },
+    }),
+    prisma.payment.findMany({
+      where: familyFilter(familyScope),
+      orderBy: { paidAt: "desc" },
+      take: 4,
+      include: {
+        family: { select: { name: true } },
+        period: { select: { id: true, label: true } },
+      },
+    }),
+    // Solo administración abre períodos.
+    isAdmin ? suggestNextPeriod() : undefined,
+    isAdmin ? carryOverPreview() : undefined,
+  ])
 
   const totals = latestPeriod?.statements.reduce(
     (acc, statement) => {
@@ -196,6 +207,8 @@ export default async function DashboardPage() {
               action={createPeriod}
               submitLabel="Crear período"
               modal
+              initial={suggested}
+              carryOver={carryOver}
             />
           </FormDialog>
         ) : null}

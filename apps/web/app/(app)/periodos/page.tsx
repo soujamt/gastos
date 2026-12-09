@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { periodStatusLabels } from "@/lib/labels"
+import { carryOverPreview, suggestNextPeriod } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
 
 import { DeleteButton } from "../_components/delete-button"
@@ -25,10 +26,14 @@ import { requireAdminPage } from "@/lib/viewer"
 export default async function PeriodosPage() {
   await requireAdminPage()
 
-  const periods = await prisma.period.findMany({
-    orderBy: [{ year: "desc" }, { month: "desc" }],
-    include: { _count: { select: { bills: true, charges: true } } },
-  })
+  const [periods, suggested, carryOver] = await Promise.all([
+    prisma.period.findMany({
+      orderBy: [{ year: "desc" }, { month: "desc" }],
+      include: { _count: { select: { bills: true, charges: true } } },
+    }),
+    suggestNextPeriod(),
+    carryOverPreview(),
+  ])
   const openCount = periods.filter((period) => period.status === "OPEN").length
 
   return (
@@ -47,6 +52,8 @@ export default async function PeriodosPage() {
               action={createPeriod}
               submitLabel="Crear período"
               modal
+              initial={suggested}
+              carryOver={carryOver}
             />
           </FormDialog>
         }
