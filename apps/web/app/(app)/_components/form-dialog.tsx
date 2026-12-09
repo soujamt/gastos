@@ -1,10 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import {
-  IconoAgregar,
-  IconoEditar,
-} from "@workspace/ui/components/iconos"
+import { IconoAgregar, IconoEditar } from "@workspace/ui/components/iconos"
 
 import { buttonVariants } from "@workspace/ui/components/button"
 import {

@@ -1,10 +1,7 @@
 "use client"
 
 import { useRef } from "react"
-import {
-  IconoAlerta,
-  IconoEliminar,
-} from "@workspace/ui/components/iconos"
+import { IconoAlerta, IconoEliminar } from "@workspace/ui/components/iconos"
 
 import {
   AlertDialog,

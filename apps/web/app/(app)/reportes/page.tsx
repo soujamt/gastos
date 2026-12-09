@@ -239,17 +239,11 @@ export default async function ReportesPage({
    * la base es pequeña el porcentaje se dispara y deja de informar (pasar de
    * S/23 a S/268 es "+1065%", que no dice nada; "+S/245" sí).
    */
-  function variation(
-    current: number,
-    before: number,
-    unit: "pen" | "kwh"
-  ) {
+  function variation(current: number, before: number, unit: "pen" | "kwh") {
     if (before === 0 && current === 0) return null
     const diff = current - before
     const direction = (diff > 0 ? "up" : diff < 0 ? "down" : "flat") as
-      | "up"
-      | "down"
-      | "flat"
+      "up" | "down" | "flat"
     if (unit === "pen") {
       return { value: soles.format(Math.abs(diff)), direction, diff }
     }
@@ -351,9 +345,7 @@ export default async function ReportesPage({
             label: r.short,
             values: { receipt: r.receipt },
           }))}
-          series={[
-            { key: "receipt", name: "Recibo", color: "var(--chart-2)" },
-          ]}
+          series={[{ key: "receipt", name: "Recibo", color: "var(--chart-2)" }]}
           unit="pen"
         />
       </Panel>
@@ -459,7 +451,9 @@ export default async function ReportesPage({
                   <TableCell className="text-right font-medium tabular-nums">
                     {soles.format(Number(st.balance))}
                   </TableCell>
-                  <TableCell><ChargeStatusDot status={st.status} /></TableCell>
+                  <TableCell>
+                    <ChargeStatusDot status={st.status} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

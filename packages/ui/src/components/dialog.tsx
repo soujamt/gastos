@@ -2,9 +2,7 @@
 
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
-import {
-  IconoCerrar,
-} from "@workspace/ui/components/iconos"
+import { IconoCerrar } from "@workspace/ui/components/iconos"
 
 import { cn } from "@workspace/ui/lib/utils"
 

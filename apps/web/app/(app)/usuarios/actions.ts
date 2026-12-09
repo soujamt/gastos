@@ -111,7 +111,9 @@ export async function updateUser(
       role,
       active,
       familyId: normalizeFamily(role, familyId),
-      ...(password ? { passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS) } : {}),
+      ...(password
+        ? { passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS) }
+        : {}),
     },
   })
   await flash("success", "Cambios guardados", email)

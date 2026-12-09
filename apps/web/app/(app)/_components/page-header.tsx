@@ -1,8 +1,6 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
-import {
-  IconoAgregar,
-} from "@workspace/ui/components/iconos"
+import { IconoAgregar } from "@workspace/ui/components/iconos"
 
 import { buttonVariants } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"

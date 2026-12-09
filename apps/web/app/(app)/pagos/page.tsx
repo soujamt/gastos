@@ -1,7 +1,5 @@
 import Link from "next/link"
-import {
-  IconoDinero,
-} from "@workspace/ui/components/iconos"
+import { IconoDinero } from "@workspace/ui/components/iconos"
 
 import { Avatar, AvatarLabel } from "@workspace/ui/components/avatar"
 import { EmptyState } from "@workspace/ui/components/empty-state"

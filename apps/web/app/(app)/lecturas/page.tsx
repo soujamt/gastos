@@ -1,7 +1,5 @@
 import Link from "next/link"
-import {
-  IconoLecturas,
-} from "@workspace/ui/components/iconos"
+import { IconoLecturas } from "@workspace/ui/components/iconos"
 
 import { Avatar } from "@workspace/ui/components/avatar"
 import { EmptyState } from "@workspace/ui/components/empty-state"
@@ -101,7 +99,9 @@ export default async function LecturasPage({
               label="Lecturas registradas"
               value={readings.length}
               icon={IconoLecturas}
-              hint={hasFilter ? "En el período filtrado" : "En todo el histórico"}
+              hint={
+                hasFilter ? "En el período filtrado" : "En todo el histórico"
+              }
             />
             <Stat
               label="Consumo acumulado"
