@@ -213,11 +213,6 @@ export default async function ReportesPage({
   )
   // Nota: no se compara "cobrado" contra "cargos" como tasa de cobranza porque
   // los pagos también cubren deuda arrastrada, que no es un cargo del período.
-  const totalKwh = rows.reduce(
-    (sum, r) =>
-      sum + Object.values(r.kwhByFamily).reduce((a, b) => a + b, 0),
-    0
-  )
 
   // Variación del último período contra el anterior, para dar contexto al dato.
   const previous = latest ? periods[periods.indexOf(latest) - 1] : undefined

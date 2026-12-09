@@ -26,8 +26,6 @@ type ReadingState = Record<number, { previous: string; current: string }>
 export type ElectricityInitial = {
   totalAmount: string
   totalMeterKwh: string
-  meterPrev: string
-  meterCurr: string
   issueDate: string
   readings: ReadingState
 }

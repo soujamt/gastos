@@ -13,12 +13,6 @@ import {
 import { Avatar } from "@workspace/ui/components/avatar"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui/components/card"
 import { Stat } from "@workspace/ui/components/stat"
 import { TabsPanel } from "@workspace/ui/components/tabs"
 import { cn } from "@workspace/ui/lib/utils"
@@ -31,8 +25,8 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
-import { ChargeStatus, ServiceType } from "@/lib/generated/prisma/enums"
-import { chargeStatusLabels, paymentMethodLabels } from "@/lib/labels"
+import { ServiceType } from "@/lib/generated/prisma/enums"
+import { paymentMethodLabels } from "@/lib/labels"
 import { origenDeLaPeticion } from "@/lib/origen"
 import { previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
@@ -258,8 +252,6 @@ export default async function PeriodoWorkspacePage({
   const initial: ElectricityInitial = {
     totalAmount: bill ? bill.totalAmount.toString() : "",
     totalMeterKwh: bill?.totalKwh != null ? String(bill.totalKwh) : "",
-    meterPrev: bill?.meterPrev != null ? String(bill.meterPrev) : "",
-    meterCurr: bill?.meterCurr != null ? String(bill.meterCurr) : "",
     issueDate: bill?.issueDate ? bill.issueDate.toISOString().slice(0, 10) : "",
     readings: readingsInitial,
   }

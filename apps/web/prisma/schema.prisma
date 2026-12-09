@@ -120,8 +120,8 @@ model Bill {
   serviceId   Int
   totalAmount Decimal   @db.Decimal(10, 2)
   totalKwh    Int? // consumo total del medidor principal (servicios medidos)
-  meterPrev   Int? // lectura anterior del medidor principal
-  meterCurr   Int? // lectura actual del medidor principal
+  meterPrev   Int? // sin uso: la app no pide las lecturas del medidor principal
+  meterCurr   Int? // sin uso: se conservan para no migrar; siempre vacías
   issueDate   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
