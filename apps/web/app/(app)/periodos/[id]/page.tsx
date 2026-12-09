@@ -1,8 +1,10 @@
+import type { ReactNode } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import {
   IconoCheckCirculo,
   IconoEstadoCuenta,
+  IconoMensajeCobro,
   IconoReloj,
   IconoServicios,
   IconoTarjeta,
@@ -11,13 +13,8 @@ import {
 import { Avatar } from "@workspace/ui/components/avatar"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui/components/card"
 import { Stat } from "@workspace/ui/components/stat"
+import { TabsPanel } from "@workspace/ui/components/tabs"
 import { cn } from "@workspace/ui/lib/utils"
 import {
   Table,
@@ -27,12 +24,15 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { ChargeStatus, ServiceType } from "@/lib/generated/prisma/enums"
-import { chargeStatusLabels, paymentMethodLabels } from "@/lib/labels"
+import { rutaEstadoPublico } from "@/lib/enlace-estado"
+import { ServiceType } from "@/lib/generated/prisma/enums"
+import { paymentMethodLabels } from "@/lib/labels"
+import { origenDeLaPeticion } from "@/lib/origen"
 import { previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
 import { roundToStep } from "@/lib/statements"
 import { requireAdminPage } from "@/lib/viewer"
+import { enlaceWhatsApp, mensajeEstadoDeCuenta } from "@/lib/whatsapp"
 
 import { ChargeStatusDot } from "../../_components/charge-status"
 import { DeleteButton } from "../../_components/delete-button"
@@ -55,6 +55,19 @@ import {
   type OtherChargesInitial,
 } from "./other-charges-form"
 import { PaymentForm } from "./payment-form"
+import {
+  IrASeccion,
+  type Pestana,
+  type Seccion,
+  SeccionesPeriodo,
+} from "./secciones"
+
+const SECCIONES = [
+  "lecturas",
+  "cargos",
+  "estado",
+  "pagos",
+] as const satisfies readonly Seccion[]
 
 const soles = new Intl.NumberFormat("es-PE", {
   style: "currency",
@@ -67,12 +80,14 @@ const shortDate = new Intl.DateTimeFormat("es-PE", {
 
 export default async function PeriodoWorkspacePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ seccion?: string }>
 }) {
   await requireAdminPage()
 
-  const { id } = await params
+  const [{ id }, { seccion }] = await Promise.all([params, searchParams])
   const periodId = Number(id)
   if (!Number.isInteger(periodId)) notFound()
 
@@ -237,8 +252,6 @@ export default async function PeriodoWorkspacePage({
   const initial: ElectricityInitial = {
     totalAmount: bill ? bill.totalAmount.toString() : "",
     totalMeterKwh: bill?.totalKwh != null ? String(bill.totalKwh) : "",
-    meterPrev: bill?.meterPrev != null ? String(bill.meterPrev) : "",
-    meterCurr: bill?.meterCurr != null ? String(bill.meterCurr) : "",
     issueDate: bill?.issueDate ? bill.issueDate.toISOString().slice(0, 10) : "",
     readings: readingsInitial,
   }
@@ -257,8 +270,51 @@ export default async function PeriodoWorkspacePage({
     { porCobrar: 0, pagado: 0, pendiente: 0 }
   )
 
+  const pagadoPct =
+    totals.porCobrar > 0
+      ? Math.min(100, Math.round((totals.pagado / totals.porCobrar) * 100))
+      : null
+
+  // Sin recibo de luz el período está por armar y se abre en las lecturas;
+  // después, en el estado de cuenta, que es lo que más se consulta. ?seccion=
+  // manda: la pestaña elegida sobrevive a una recarga.
+  const seccionInicial: Seccion =
+    SECCIONES.find((s) => s === seccion) ?? (bill ? "estado" : "lecturas")
+  const pestanas: Pestana[] = [
+    { valor: "lecturas", nombre: service?.name ?? "Lecturas" },
+    {
+      valor: "cargos",
+      nombre: "Otros cargos",
+      corto: "Cargos",
+      aviso: debtMismatches.length > 0,
+    },
+    { valor: "estado", nombre: "Estado de cuenta", corto: "Saldos" },
+    { valor: "pagos", nombre: "Pagos", cuenta: payments.length },
+  ]
+
+  // Cada estado de cuenta se puede mandar por WhatsApp con un enlace de solo
+  // lectura, para las familias que no entran a la app.
+  const origen = await origenDeLaPeticion()
+  const accionesDe = (s: (typeof statements)[number]) => (
+    <AccionesEstado
+      familia={s.family.name}
+      estadoHref={`/estado/${periodId}/${s.familyId}`}
+      whatsappHref={enlaceWhatsApp(
+        mensajeEstadoDeCuenta({
+          familia: s.family.name,
+          periodo: period.label,
+          cargos: Number(s.chargesTotal),
+          deudaAnterior: Number(s.carriedDebt),
+          pagado: Number(s.paymentsTotal),
+          saldo: Number(s.balance),
+          enlace: `${origen}${rutaEstadoPublico(periodId, s.familyId)}`,
+        })
+      )}
+    />
+  )
+
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <span className="text-[11px] font-bold tracking-[0.13em] text-primary-text uppercase">
@@ -305,7 +361,25 @@ export default async function PeriodoWorkspacePage({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Resumen siempre visible, sobre las pestañas. En el celular es una
+          grilla compacta para que las pestañas queden a mano. */}
+      <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-transparent glass sm:hidden [&>div]:border-border/70 [&>div:nth-child(-n+2)]:border-b [&>div:nth-child(odd)]:border-r">
+        <ResumenDato
+          etiqueta="Total a cobrar"
+          valor={soles.format(totals.porCobrar)}
+        />
+        <ResumenDato
+          etiqueta="Pagado"
+          valor={soles.format(totals.pagado)}
+          nota={pagadoPct != null ? `${pagadoPct}%` : undefined}
+        />
+        <ResumenDato
+          etiqueta="Pendiente"
+          valor={soles.format(totals.pendiente)}
+        />
+        <ResumenDato etiqueta="Total kWh" valor={bill?.totalKwh ?? "—"} />
+      </dl>
+      <div className="hidden gap-3 sm:grid sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           label="Total a cobrar"
           value={soles.format(totals.porCobrar)}
@@ -317,12 +391,8 @@ export default async function PeriodoWorkspacePage({
           value={soles.format(totals.pagado)}
           icon={IconoCheckCirculo}
           delta={
-            totals.porCobrar > 0
-              ? {
-                  value: `${Math.min(100, Math.round((totals.pagado / totals.porCobrar) * 100))}%`,
-                  direction: "up",
-                  tone: "positive",
-                }
+            pagadoPct != null
+              ? { value: `${pagadoPct}%`, direction: "up", tone: "positive" }
               : undefined
           }
         />
@@ -340,16 +410,7 @@ export default async function PeriodoWorkspacePage({
         />
       </div>
 
-      {!service ? (
-        <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No hay un servicio medido activo. Crea uno de tipo “Medido (por
-          consumo)” en{" "}
-          <Link href="/servicios" className="text-primary-text underline">
-            Servicios
-          </Link>
-          .
-        </div>
-      ) : families.length === 0 ? (
+      {families.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           No hay familias activas. Agrégalas en{" "}
           <Link href="/familias" className="text-primary-text underline">
@@ -358,266 +419,341 @@ export default async function PeriodoWorkspacePage({
           .
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">Prorrateo de {service.name}</h2>
-          <ElectricityForm
-            action={saveElectricity.bind(null, periodId)}
-            serviceId={service.id}
-            families={families}
-            initial={initial}
-            previousReadings={previousReadings}
-            prefilledFrom={[...prefilledFrom]}
-            checkContinuity={isOpen}
-          />
-        </div>
-      )}
-
-      {families.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">Otros cargos y deuda anterior</h2>
-          {debtMismatches.length > 0 && previous ? (
-            <div className="flex flex-col gap-3 rounded-xl bg-amber-500/10 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:text-amber-200">
-              <div>
-                <p className="font-medium">
-                  La deuda anterior no coincide con los saldos de{" "}
-                  {previous.label}
-                </p>
-                <ul className="mt-1 flex flex-col gap-0.5 opacity-85">
-                  {debtMismatches.map((m) => (
-                    <li key={m.id}>
-                      {m.name}: deuda anterior {soles.format(m.carried)}, saldo
-                      de {previous.label} {soles.format(m.expected)}
-                    </li>
-                  ))}
-                </ul>
+        <SeccionesPeriodo inicial={seccionInicial} pestanas={pestanas}>
+          <TabsPanel value="lecturas" keepMounted>
+            {service ? (
+              <ElectricityForm
+                action={saveElectricity.bind(null, periodId)}
+                serviceId={service.id}
+                families={families}
+                initial={initial}
+                previousReadings={previousReadings}
+                prefilledFrom={[...prefilledFrom]}
+                checkContinuity={isOpen}
+              />
+            ) : (
+              <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+                No hay un servicio medido activo. Crea uno de tipo “Medido (por
+                consumo)” en{" "}
+                <Link href="/servicios" className="text-primary-text underline">
+                  Servicios
+                </Link>
+                .
               </div>
-              <form action={pullPreviousBalances.bind(null, periodId)}>
-                <Button type="submit" variant="outline" size="sm">
-                  Actualizar con los saldos de {previous.label}
-                </Button>
-              </form>
-            </div>
-          ) : null}
-          {otherServices.length === 0 ? (
-            <div className="rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
-              No hay servicios de monto fijo. Crea uno (por ejemplo, Agua) en{" "}
-              <Link href="/servicios" className="text-primary-text underline">
-                Servicios
-              </Link>{" "}
-              para poder cobrarlo aquí.
-            </div>
-          ) : (
-            <OtherChargesForm
-              // El formulario guarda lo escrito en su propio estado. Si la
-              // deuda o los cargos cambian en el servidor (al actualizar la
-              // deuda anterior), se rehace con los valores nuevos; si no,
-              // "Guardar" volvería a escribir los viejos.
-              key={JSON.stringify(otherInitial)}
-              action={saveOtherCharges.bind(null, periodId)}
-              families={families}
-              services={otherServices}
-              initial={otherInitial}
-            />
-          )}
-        </div>
-      ) : null}
+            )}
+          </TabsPanel>
 
-      {statements.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium">Estado de cuenta</h2>
-            <form action={carryForwardDebt.bind(null, periodId)}>
-              <Button type="submit" variant="outline" size="sm">
-                Arrastrar saldo al siguiente mes
-              </Button>
-            </form>
-          </div>
-          <div className="overflow-hidden rounded-2xl border border-transparent bg-card shadow-surface">
-            <MobileList>
-              {statements.map((s) => {
-                const total = Number(s.chargesTotal) + Number(s.carriedDebt)
-                return (
-                  <MobileListItem
-                    key={s.id}
-                    leading={<Avatar name={s.family.name} size="sm" />}
-                    title={s.family.name}
-                    meta={`Pagó ${soles.format(Number(s.paymentsTotal))} de ${soles.format(total)}`}
-                    value={soles.format(Number(s.balance))}
-                    valueMeta={
-                      <ChargeStatusDot status={s.status} className="text-xs" />
-                    }
-                    action={
-                      <Link
-                        href={`/estado/${periodId}/${s.familyId}`}
-                        aria-label={`Estado de cuenta de ${s.family.name}`}
-                        className={cn(
-                          buttonVariants({ variant: "ghost", size: "icon-sm" }),
-                          "text-muted-foreground"
-                        )}
-                      >
-                        <IconoEstadoCuenta />
-                      </Link>
-                    }
-                  />
-                )
-              })}
-            </MobileList>
-            <div className="hidden sm:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Familia</TableHead>
-                  <TableHead className="text-right">Cargos</TableHead>
-                  <TableHead className="text-right">Deuda ant.</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Pagado</TableHead>
-                  <TableHead className="text-right">Saldo</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="w-12" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {statements.map((s) => {
-                  const cargos = Number(s.chargesTotal)
-                  const deuda = Number(s.carriedDebt)
-                  return (
-                    <TableRow key={s.id}>
-                      <TableCell className="font-medium">
-                        {s.family.name}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {soles.format(cargos)}
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground tabular-nums">
-                        {soles.format(deuda)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {soles.format(cargos + deuda)}
-                      </TableCell>
-                      <TableCell className="text-right text-emerald-600 tabular-nums dark:text-emerald-400">
-                        {soles.format(Number(s.paymentsTotal))}
-                      </TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">
-                        {soles.format(Number(s.balance))}
-                      </TableCell>
-                      <TableCell><ChargeStatusDot status={s.status} /></TableCell>
-                      <TableCell className="text-right">
-                        <Link
-                          href={`/estado/${periodId}/${s.familyId}`}
-                          aria-label={`Estado de cuenta de ${s.family.name}`}
-                          title="Ver estado de cuenta imprimible"
-                          className={cn(
-                            buttonVariants({
-                              variant: "ghost",
-                              size: "icon-sm",
-                            }),
-                            "text-muted-foreground"
-                          )}
-                        >
-                          <IconoEstadoCuenta />
-                        </Link>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            El saldo se cobra redondeado a soles enteros; puede diferir unos
-            céntimos del total exacto por el redondeo.
-          </p>
-        </div>
-      ) : null}
+          <TabsPanel value="cargos" keepMounted>
+            {debtMismatches.length > 0 && previous ? (
+              <div className="flex flex-col gap-3 rounded-xl bg-amber-500/10 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:text-amber-200">
+                <div>
+                  <p className="font-medium">
+                    La deuda anterior no coincide con los saldos de{" "}
+                    {previous.label}
+                  </p>
+                  <ul className="mt-1 flex flex-col gap-0.5 opacity-85">
+                    {debtMismatches.map((m) => (
+                      <li key={m.id}>
+                        {m.name}: deuda anterior {soles.format(m.carried)},
+                        saldo de {previous.label} {soles.format(m.expected)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <form action={pullPreviousBalances.bind(null, periodId)}>
+                  <Button type="submit" variant="outline" size="sm">
+                    Actualizar con los saldos de {previous.label}
+                  </Button>
+                </form>
+              </div>
+            ) : null}
+            {otherServices.length === 0 ? (
+              <div className="rounded-2xl border border-dashed glass-soft p-8 text-center text-sm text-muted-foreground">
+                No hay servicios de monto fijo. Crea uno (por ejemplo, Agua) en{" "}
+                <Link href="/servicios" className="text-primary-text underline">
+                  Servicios
+                </Link>{" "}
+                para poder cobrarlo aquí.
+              </div>
+            ) : (
+              <OtherChargesForm
+                // El formulario guarda lo escrito en su propio estado. Si la
+                // deuda o los cargos cambian en el servidor (al actualizar la
+                // deuda anterior), se rehace con los valores nuevos; si no,
+                // "Guardar" volvería a escribir los viejos.
+                key={JSON.stringify(otherInitial)}
+                action={saveOtherCharges.bind(null, periodId)}
+                families={families}
+                services={otherServices}
+                initial={otherInitial}
+              />
+            )}
+          </TabsPanel>
 
-      {families.length > 0 ? (
-        <div className="flex flex-col gap-4 rounded-2xl border border-transparent bg-card p-5 shadow-surface sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div>
-            <h2 className="font-semibold">¿Recibiste un abono?</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Regístralo sin salir de este período y actualizaremos el saldo.
-            </p>
-          </div>
-          <FormDialog
-            title="Registrar pago"
-            description={`Agrega un abono al período ${period.label}.`}
-            label="Registrar pago"
-          >
-            <PaymentForm
-              action={addPayment.bind(null, periodId)}
-              families={families}
-              modal
-            />
-          </FormDialog>
-        </div>
-      ) : null}
+          <TabsPanel value="estado" keepMounted>
+            {statements.length === 0 ? (
+              <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed glass-soft p-8 text-center text-sm text-muted-foreground">
+                <p>
+                  Todavía no hay estados de cuenta: se arman solos al guardar
+                  los cargos del período.
+                </p>
+                {service ? (
+                  <IrASeccion seccion="lecturas">
+                    Ir a {service.name}
+                  </IrASeccion>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <div className="overflow-hidden rounded-2xl border border-transparent glass">
+                  <MobileList>
+                    {statements.map((s) => {
+                      const total =
+                        Number(s.chargesTotal) + Number(s.carriedDebt)
+                      return (
+                        <MobileListItem
+                          key={s.id}
+                          leading={<Avatar name={s.family.name} size="sm" />}
+                          title={s.family.name}
+                          meta={`Pagó ${soles.format(Number(s.paymentsTotal))} de ${soles.format(total)}`}
+                          value={soles.format(Number(s.balance))}
+                          valueMeta={
+                            <ChargeStatusDot
+                              status={s.status}
+                              className="text-xs"
+                            />
+                          }
+                          action={accionesDe(s)}
+                        />
+                      )
+                    })}
+                  </MobileList>
+                  <div className="hidden sm:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Familia</TableHead>
+                          <TableHead className="text-right">Cargos</TableHead>
+                          <TableHead className="text-right">
+                            Deuda ant.
+                          </TableHead>
+                          <TableHead className="text-right">Total</TableHead>
+                          <TableHead className="text-right">Pagado</TableHead>
+                          <TableHead className="text-right">Saldo</TableHead>
+                          <TableHead>Estado</TableHead>
+                          <TableHead className="w-24">
+                            <span className="sr-only">Acciones</span>
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {statements.map((s) => {
+                          const cargos = Number(s.chargesTotal)
+                          const deuda = Number(s.carriedDebt)
+                          return (
+                            <TableRow key={s.id}>
+                              <TableCell className="font-medium">
+                                {s.family.name}
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                {soles.format(cargos)}
+                              </TableCell>
+                              <TableCell className="text-right text-muted-foreground tabular-nums">
+                                {soles.format(deuda)}
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                {soles.format(cargos + deuda)}
+                              </TableCell>
+                              <TableCell className="text-right text-emerald-600 tabular-nums dark:text-emerald-400">
+                                {soles.format(Number(s.paymentsTotal))}
+                              </TableCell>
+                              <TableCell className="text-right font-medium tabular-nums">
+                                {soles.format(Number(s.balance))}
+                              </TableCell>
+                              <TableCell>
+                                <ChargeStatusDot status={s.status} />
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {accionesDe(s)}
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    El saldo se cobra redondeado a soles enteros; puede diferir
+                    unos céntimos del total exacto por el redondeo.
+                  </p>
+                  <form
+                    action={carryForwardDebt.bind(null, periodId)}
+                    className="shrink-0"
+                  >
+                    <Button type="submit" variant="outline" size="sm">
+                      Arrastrar saldo al siguiente mes
+                    </Button>
+                  </form>
+                </div>
+              </>
+            )}
+          </TabsPanel>
 
-      {payments.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">Pagos del período</h2>
-          <div className="overflow-hidden rounded-2xl border border-transparent bg-card shadow-surface">
-            <MobileList>
-              {payments.map((p) => (
-                <MobileListItem
-                  key={p.id}
-                  leading={<Avatar name={p.family.name} size="sm" />}
-                  title={p.family.name}
-                  meta={`${shortDate.format(p.paidAt)} · ${paymentMethodLabels[p.method]}`}
-                  value={soles.format(Number(p.amount))}
-                  action={
-                    <form action={deletePayment}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <DeleteButton confirmText="El pago se quitará del historial y el saldo de la familia se recalculará." />
-                    </form>
-                  }
+          <TabsPanel value="pagos" keepMounted>
+            <div className="flex flex-col gap-4 rounded-2xl border border-transparent glass p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+              <div>
+                <h2 className="font-semibold">¿Recibiste un abono?</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Regístralo sin salir de este período y actualizaremos el
+                  saldo.
+                </p>
+              </div>
+              <FormDialog
+                title="Registrar pago"
+                description={`Agrega un abono al período ${period.label}.`}
+                label="Registrar pago"
+              >
+                <PaymentForm
+                  action={addPayment.bind(null, periodId)}
+                  families={families}
+                  modal
                 />
-              ))}
-            </MobileList>
-            <div className="hidden sm:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-20">Fecha</TableHead>
-                  <TableHead>Familia</TableHead>
-                  <TableHead>Método</TableHead>
-                  <TableHead>Nota</TableHead>
-                  <TableHead className="text-right">Monto</TableHead>
-                  <TableHead className="w-12" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {payments.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
-                      {shortDate.format(p.paidAt)}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {p.family.name}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {paymentMethodLabels[p.method]}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {p.note ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">
-                      {soles.format(Number(p.amount))}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <form action={deletePayment}>
-                        <input type="hidden" name="id" value={p.id} />
-                        <DeleteButton confirmText="El pago se quitará del historial y el saldo de la familia se recalculará." />
-                      </form>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+              </FormDialog>
             </div>
-          </div>
-        </div>
-      ) : null}
+            {payments.length > 0 ? (
+              <div className="overflow-hidden rounded-2xl border border-transparent glass">
+                <MobileList>
+                  {payments.map((p) => (
+                    <MobileListItem
+                      key={p.id}
+                      leading={<Avatar name={p.family.name} size="sm" />}
+                      title={p.family.name}
+                      meta={`${shortDate.format(p.paidAt)} · ${paymentMethodLabels[p.method]}`}
+                      value={soles.format(Number(p.amount))}
+                      action={
+                        <form action={deletePayment}>
+                          <input type="hidden" name="id" value={p.id} />
+                          <DeleteButton confirmText="El pago se quitará del historial y el saldo de la familia se recalculará." />
+                        </form>
+                      }
+                    />
+                  ))}
+                </MobileList>
+                <div className="hidden sm:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-20">Fecha</TableHead>
+                        <TableHead>Familia</TableHead>
+                        <TableHead>Método</TableHead>
+                        <TableHead>Nota</TableHead>
+                        <TableHead className="text-right">Monto</TableHead>
+                        <TableHead className="w-12" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {payments.map((p) => (
+                        <TableRow key={p.id}>
+                          <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
+                            {shortDate.format(p.paidAt)}
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {p.family.name}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {paymentMethodLabels[p.method]}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {p.note ?? "—"}
+                          </TableCell>
+                          <TableCell className="text-right font-medium tabular-nums">
+                            {soles.format(Number(p.amount))}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <form action={deletePayment}>
+                              <input type="hidden" name="id" value={p.id} />
+                              <DeleteButton confirmText="El pago se quitará del historial y el saldo de la familia se recalculará." />
+                            </form>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            ) : (
+              <p className="px-1 text-sm text-muted-foreground">
+                Todavía no hay pagos registrados en {period.label}.
+              </p>
+            )}
+          </TabsPanel>
+        </SeccionesPeriodo>
+      )}
+    </div>
+  )
+}
+
+/** Enviar por WhatsApp y abrir el estado de cuenta imprimible de una familia. */
+function AccionesEstado({
+  familia,
+  estadoHref,
+  whatsappHref,
+}: {
+  familia: string
+  estadoHref: string
+  whatsappHref: string
+}) {
+  const icono = cn(
+    buttonVariants({ variant: "ghost", size: "icon-sm" }),
+    "text-muted-foreground"
+  )
+  return (
+    <div className="flex items-center justify-end gap-0.5">
+      <a
+        href={whatsappHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Enviar el estado de cuenta de ${familia} por WhatsApp`}
+        title="Enviar por WhatsApp"
+        className={icono}
+      >
+        <IconoMensajeCobro />
+      </a>
+      <Link
+        href={estadoHref}
+        aria-label={`Estado de cuenta de ${familia}`}
+        title="Ver estado de cuenta imprimible"
+        className={icono}
+      >
+        <IconoEstadoCuenta />
+      </Link>
+    </div>
+  )
+}
+
+/** Un dato del resumen compacto del celular. */
+function ResumenDato({
+  etiqueta,
+  valor,
+  nota,
+}: {
+  etiqueta: string
+  valor: ReactNode
+  nota?: string
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
+      <dt className="text-xs text-muted-foreground">{etiqueta}</dt>
+      <dd className="flex flex-wrap items-baseline gap-x-1.5 text-base font-semibold tracking-[-0.02em] tabular-nums">
+        {valor}
+        {nota ? (
+          <span className="text-xs font-medium tracking-normal text-emerald-700 dark:text-emerald-400">
+            {nota}
+          </span>
+        ) : null}
+      </dd>
     </div>
   )
 }

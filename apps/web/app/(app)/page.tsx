@@ -6,6 +6,7 @@ import {
   IconoFamilias,
   IconoFlechaDerecha,
   IconoLista,
+  IconoMensajeCobro,
   IconoReportes,
   IconoServicios,
   IconoTarjeta,
@@ -21,10 +22,16 @@ import {
   CardTitle,
 } from "@workspace/ui/components/card"
 import { Stat } from "@workspace/ui/components/stat"
+import { StatusDot } from "@workspace/ui/components/status-dot"
 import { cn } from "@workspace/ui/lib/utils"
+import { rachasDeDeuda } from "@/lib/deudas"
+import { rutaEstadoPublico } from "@/lib/enlace-estado"
+import { ChargeStatus } from "@/lib/generated/prisma/enums"
+import { origenDeLaPeticion } from "@/lib/origen"
 import { carryOverPreview, suggestNextPeriod } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
 import { familyFilter, getViewer } from "@/lib/viewer"
+import { enlaceWhatsApp, mensajeRecordatorio } from "@/lib/whatsapp"
 
 import { ChargeStatusDot } from "./_components/charge-status"
 import { FormDialog } from "./_components/form-dialog"
@@ -98,6 +105,19 @@ export default async function DashboardPage() {
       a.family.order - b.family.order ||
       a.family.name.localeCompare(b.family.name)
   )
+
+  // Seguimiento de deudas (solo administración): desde qué mes debe cada
+  // familia y un recordatorio por WhatsApp con el enlace a su estado de cuenta.
+  const [rachas, origen] = isAdmin
+    ? await Promise.all([
+        rachasDeDeuda(
+          balances
+            .filter((s) => Number(s.balance) > 0.005)
+            .map((s) => s.familyId)
+        ),
+        origenDeLaPeticion(),
+      ])
+    : [new Map<number, never>(), ""]
 
   const collectionRate = totals.billed
     ? Math.min(100, Math.round((totals.paid / totals.billed) * 100))
@@ -224,7 +244,7 @@ export default async function DashboardPage() {
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] shadow-[inset_0_1px_0_oklch(1_0_0/0.12)]"
+            className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] shadow-[inset_0_0_0_1px_oklch(1_0_0/0.08),inset_0_1px_0_oklch(1_0_0/0.24)]"
           />
           <div className="relative">
             <div className="flex items-start justify-between gap-4">
@@ -405,22 +425,55 @@ export default async function DashboardPage() {
                 <div className="-mx-2 flex flex-col gap-1">
                   {balances.map((statement) => {
                     const balance = Number(statement.balance)
+                    const racha = rachas.get(statement.familyId)
+                    const recordatorio = racha
+                      ? enlaceWhatsApp(
+                          mensajeRecordatorio({
+                            familia: statement.family.name,
+                            saldo: balance,
+                            desde: racha.desde,
+                            meses: racha.meses,
+                            periodo: latestPeriod.label,
+                            enlace: `${origen}${rutaEstadoPublico(latestPeriod.id, statement.familyId)}`,
+                          })
+                        )
+                      : null
                     return (
-                      <Link
+                      // Toda la fila abre el estado de cuenta (el enlace del
+                      // nombre la cubre con ::after); el recordatorio queda
+                      // encima como su propio botón.
+                      <div
                         key={statement.id}
-                        href={`/estado/${latestPeriod.id}/${statement.familyId}`}
-                        aria-label={`Estado de cuenta de ${statement.family.name}`}
-                        className="flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-muted"
+                        className="relative flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-muted"
                       >
                         <Avatar name={statement.family.name} size="sm" />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">
+                          <Link
+                            href={`/estado/${latestPeriod.id}/${statement.familyId}`}
+                            aria-label={`Estado de cuenta de ${statement.family.name}`}
+                            className="block truncate text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                          >
                             {statement.family.name}
-                          </span>
-                          <ChargeStatusDot
-                            status={statement.status}
-                            className="text-xs text-muted-foreground"
-                          />
+                          </Link>
+                          {racha && racha.meses > 1 ? (
+                            <StatusDot
+                              tone={
+                                statement.status === ChargeStatus.PARTIAL
+                                  ? "warning"
+                                  : "danger"
+                              }
+                              className="flex max-w-full text-xs text-muted-foreground"
+                            >
+                              <span className="truncate">
+                                Debe desde {racha.desde} · {racha.meses} meses
+                              </span>
+                            </StatusDot>
+                          ) : (
+                            <ChargeStatusDot
+                              status={statement.status}
+                              className="flex text-xs text-muted-foreground"
+                            />
+                          )}
                         </span>
                         <span
                           className={cn(
@@ -430,7 +483,30 @@ export default async function DashboardPage() {
                         >
                           {soles.format(Math.max(0, balance))}
                         </span>
-                      </Link>
+                        {recordatorio ? (
+                          <a
+                            href={recordatorio}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Recordar a ${statement.family.name} su saldo por WhatsApp`}
+                            title="Recordar por WhatsApp"
+                            className={cn(
+                              buttonVariants({
+                                variant: "ghost",
+                                size: "icon-sm",
+                              }),
+                              "relative z-10 text-muted-foreground hover:bg-[var(--glass-lens)]"
+                            )}
+                          >
+                            <IconoMensajeCobro />
+                          </a>
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            className="size-9 shrink-0"
+                          />
+                        )}
+                      </div>
                     )
                   })}
                 </div>

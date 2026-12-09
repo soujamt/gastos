@@ -23,7 +23,7 @@ function EmptyState({
     <div
       data-slot="empty-state"
       className={cn(
-        "flex flex-col items-center rounded-2xl border border-dashed bg-card p-12 text-center",
+        "flex flex-col items-center rounded-2xl border border-dashed glass-soft p-12 text-center",
         className
       )}
       {...props}

@@ -22,6 +22,7 @@ import { prisma } from "@/lib/prisma"
 import { getViewer } from "@/lib/viewer"
 
 import { ChargeStatusDot } from "../_components/charge-status"
+import { FilterChips } from "../_components/filter-chips"
 import { PageHeader } from "../_components/page-header"
 import { BarChart, type ChartSeries } from "./bar-chart"
 
@@ -49,7 +50,7 @@ function Panel({
   children: React.ReactNode
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-transparent bg-card shadow-surface">
+    <section className="overflow-hidden rounded-2xl border border-transparent glass">
       <h2 className="flex items-center gap-2 border-b px-5 py-4 text-sm font-medium sm:px-6">
         <Icon className="size-4 text-primary-text" />
         {title}
@@ -59,8 +60,13 @@ function Panel({
   )
 }
 
-export default async function ReportesPage() {
+export default async function ReportesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ anio?: string }>
+}) {
   const { familyScope } = await getViewer()
+  const { anio } = await searchParams
 
   const [periods, allFamilies] = await Promise.all([
     prisma.period.findMany({
@@ -110,8 +116,24 @@ export default async function ReportesPage() {
     color: palette[i % palette.length] ?? palette[0]!,
   }))
 
+  // Los reportes son por año: los gráficos rotulan solo el mes ("Ene"), así
+  // que mezclar años juntaría enero de 2026 con enero de 2027. Por defecto, el
+  // último año con períodos.
+  const years = [...new Set(periods.map((p) => p.year))]
+  const requestedYear = Number(anio)
+  const year = years.includes(requestedYear)
+    ? requestedYear
+    : years[years.length - 1]!
+  const periodsOfYear = periods.filter((p) => p.year === year)
+  const yearChips = years.map((y) => ({
+    label: String(y),
+    href: `/reportes?anio=${y}`,
+    active: y === year,
+    count: periods.filter((p) => p.year === y).length,
+  }))
+
   // Consumo (kWh) por familia y recibo de luz, por período
-  const rows = periods.map((p) => {
+  const rows = periodsOfYear.map((p) => {
     const kwhByFamily: Record<string, number> = {}
     let totalKwhPeriod = 0
     for (const c of p.charges) {
@@ -122,9 +144,18 @@ export default async function ReportesPage() {
       kwhByFamily[String(c.familyId)] =
         (kwhByFamily[String(c.familyId)] ?? 0) + (c.kwh ?? 0)
     }
-    const receipt = p.bills
-      .filter((b) => b.service.type === ServiceType.METERED)
-      .reduce((sum, b) => sum + Number(b.totalAmount), 0)
+    const meteredBills = p.bills.filter(
+      (b) => b.service.type === ServiceType.METERED
+    )
+    const receipt = meteredBills.reduce(
+      (sum, b) => sum + Number(b.totalAmount),
+      0
+    )
+    // kWh que cobra el recibo: el total anotado del medidor principal o, si
+    // falta, la suma de lo repartido entre las familias.
+    const billedKwh =
+      meteredBills.reduce((sum, b) => sum + (b.totalKwh ?? 0), 0) ||
+      totalKwhPeriod
     return {
       id: p.id,
       label: p.label,
@@ -132,10 +163,23 @@ export default async function ReportesPage() {
       kwhByFamily,
       totalKwh: totalKwhPeriod,
       receipt,
+      billedKwh,
+      pricePerKwh: billedKwh > 0 && receipt > 0 ? receipt / billedKwh : 0,
     }
   })
 
-  const totalBilled = periods.reduce(
+  // Precio medio del año ponderado por consumo (no el promedio de los meses).
+  const yearReceipts = rows.reduce(
+    (sum, r) => sum + (r.pricePerKwh ? r.receipt : 0),
+    0
+  )
+  const yearBilledKwh = rows.reduce(
+    (sum, r) => sum + (r.pricePerKwh ? r.billedKwh : 0),
+    0
+  )
+  const averagePrice = yearBilledKwh > 0 ? yearReceipts / yearBilledKwh : 0
+
+  const totalBilled = periodsOfYear.reduce(
     (sum, p) =>
       sum +
       p.charges
@@ -143,7 +187,7 @@ export default async function ReportesPage() {
         .reduce((s, c) => s + Number(c.amount), 0),
     0
   )
-  const totalPaid = periods.reduce(
+  const totalPaid = periodsOfYear.reduce(
     (sum, p) =>
       sum +
       p.statements
@@ -151,7 +195,9 @@ export default async function ReportesPage() {
         .reduce((s, st) => s + Number(st.paymentsTotal), 0),
     0
   )
-  const latest = periods[periods.length - 1]
+  // El último mes del año elegido; se compara con el mes anterior aunque sea
+  // de otro año (enero contra diciembre).
+  const latest = periodsOfYear[periodsOfYear.length - 1]
   const latestStatements = [
     ...(latest?.statements ?? []).filter((st) =>
       visibleFamilyIds.has(st.familyId)
@@ -167,22 +213,24 @@ export default async function ReportesPage() {
   )
   // Nota: no se compara "cobrado" contra "cargos" como tasa de cobranza porque
   // los pagos también cubren deuda arrastrada, que no es un cargo del período.
-  const totalKwh = rows.reduce(
-    (sum, r) =>
-      sum + Object.values(r.kwhByFamily).reduce((a, b) => a + b, 0),
-    0
-  )
 
   // Variación del último período contra el anterior, para dar contexto al dato.
-  const previous = periods[periods.length - 2]
+  const previous = latest ? periods[periods.indexOf(latest) - 1] : undefined
   const previousPending = (previous?.statements ?? [])
     .filter((st) => visibleFamilyIds.has(st.familyId))
     .reduce((sum, st) => sum + Math.max(0, Number(st.balance)), 0)
 
-  const sumKwh = (row?: (typeof rows)[number]) =>
-    row ? Object.values(row.kwhByFamily).reduce((a, b) => a + b, 0) : 0
-  const lastKwh = sumKwh(rows[rows.length - 1])
-  const previousKwh = sumKwh(rows[rows.length - 2])
+  // kWh de las familias visibles en un período (el anterior puede ser de otro año).
+  const familiesKwh = (p?: (typeof periods)[number]) =>
+    (p?.charges ?? [])
+      .filter(
+        (c) =>
+          c.service.type === ServiceType.METERED &&
+          visibleFamilyIds.has(c.familyId)
+      )
+      .reduce((sum, c) => sum + (c.kwh ?? 0), 0)
+  const lastKwh = familiesKwh(latest)
+  const previousKwh = familiesKwh(previous)
 
   /**
    * Variación contra el período anterior.
@@ -191,17 +239,11 @@ export default async function ReportesPage() {
    * la base es pequeña el porcentaje se dispara y deja de informar (pasar de
    * S/23 a S/268 es "+1065%", que no dice nada; "+S/245" sí).
    */
-  function variation(
-    current: number,
-    before: number,
-    unit: "pen" | "kwh"
-  ) {
+  function variation(current: number, before: number, unit: "pen" | "kwh") {
     if (before === 0 && current === 0) return null
     const diff = current - before
     const direction = (diff > 0 ? "up" : diff < 0 ? "down" : "flat") as
-      | "up"
-      | "down"
-      | "flat"
+      "up" | "down" | "flat"
     if (unit === "pen") {
       return { value: soles.format(Math.abs(diff)), direction, diff }
     }
@@ -215,16 +257,16 @@ export default async function ReportesPage() {
 
   const kpis = [
     {
-      label: "Cargos del histórico",
+      label: `Cargos de ${year}`,
       value: soles.format(totalBilled),
       icon: IconoReportes,
-      hint: `${periods.length} períodos registrados`,
+      hint: `${periodsOfYear.length} ${periodsOfYear.length === 1 ? "período" : "períodos"} registrados`,
     },
     {
-      label: "Cobrado",
+      label: `Cobrado en ${year}`,
       value: soles.format(totalPaid),
       icon: IconoDinero,
-      hint: "Suma de todos los abonos",
+      hint: "Suma de los abonos del año",
     },
     {
       label: `Pendiente · ${latest?.label ?? "—"}`,
@@ -274,6 +316,8 @@ export default async function ReportesPage() {
         description="Evolución del consumo, recibos y morosidad por familia."
       />
 
+      <FilterChips chips={yearChips} label="Año" />
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((k) => (
           <Stat
@@ -301,11 +345,38 @@ export default async function ReportesPage() {
             label: r.short,
             values: { receipt: r.receipt },
           }))}
-          series={[
-            { key: "receipt", name: "Recibo", color: "var(--chart-2)" },
-          ]}
+          series={[{ key: "receipt", name: "Recibo", color: "var(--chart-2)" }]}
           unit="pen"
         />
+      </Panel>
+
+      <Panel title="Precio por kWh" icon={IconoDinero}>
+        <div className="flex flex-col gap-5">
+          <p className="text-sm text-pretty text-muted-foreground">
+            {averagePrice > 0 ? (
+              <>
+                Promedio de {year}:{" "}
+                <span className="font-semibold text-foreground tabular-nums">
+                  {soles.format(averagePrice)}
+                </span>{" "}
+                por kWh. Si un mes se aleja mucho del promedio, revisa el total
+                de kWh anotado en ese recibo.
+              </>
+            ) : (
+              "Anota el monto y el total de kWh del recibo para ver el precio de cada mes."
+            )}
+          </p>
+          <BarChart
+            groups={rows.map((r) => ({
+              label: r.short,
+              values: { price: r.pricePerKwh },
+            }))}
+            series={[
+              { key: "price", name: "Precio por kWh", color: "var(--chart-3)" },
+            ]}
+            unit="pen"
+          />
+        </div>
       </Panel>
 
       <Panel title="Detalle por período" icon={IconoTorta}>
@@ -321,6 +392,7 @@ export default async function ReportesPage() {
                 ))}
                 <TableHead className="text-right">Total kWh</TableHead>
                 <TableHead className="text-right">Recibo</TableHead>
+                <TableHead className="text-right">Por kWh</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -337,6 +409,9 @@ export default async function ReportesPage() {
                   </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">
                     {soles.format(r.receipt)}
+                  </TableCell>
+                  <TableCell className="text-right text-muted-foreground tabular-nums">
+                    {r.pricePerKwh ? soles.format(r.pricePerKwh) : "—"}
                   </TableCell>
                 </TableRow>
               ))}
@@ -376,7 +451,9 @@ export default async function ReportesPage() {
                   <TableCell className="text-right font-medium tabular-nums">
                     {soles.format(Number(st.balance))}
                   </TableCell>
-                  <TableCell><ChargeStatusDot status={st.status} /></TableCell>
+                  <TableCell>
+                    <ChargeStatusDot status={st.status} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

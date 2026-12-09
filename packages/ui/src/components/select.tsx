@@ -130,7 +130,7 @@ function Select({
         aria-invalid={ariaInvalid}
         data-slot="select"
         className={cn(
-          "group flex h-10 w-full min-w-0 items-center justify-between gap-3 rounded-lg border border-input bg-card px-3.5 text-left text-sm shadow-xs transition-[border-color,box-shadow,background-color] outline-none",
+          "group flex h-10 w-full min-w-0 items-center justify-between gap-3 rounded-lg border border-input bg-field px-3.5 text-left text-sm shadow-xs transition-[border-color,box-shadow,background-color] outline-none",
           "hover:border-ring/50 hover:bg-accent/35",
           "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25",
           "data-popup-open:border-ring data-popup-open:ring-[3px] data-popup-open:ring-ring/20",
@@ -158,7 +158,7 @@ function Select({
           alignItemWithTrigger={false}
           className="z-[90] outline-none"
         >
-          <SelectPrimitive.Popup className="min-w-[var(--anchor-width)] origin-[var(--transform-origin)] overflow-hidden rounded-xl border border-transparent bg-popover text-popover-foreground shadow-overlay transition-opacity duration-150 ease-out outline-none data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100 data-starting-style:scale-[0.98] data-starting-style:opacity-0 motion-safe:transition-[opacity,scale]">
+          <SelectPrimitive.Popup className="min-w-[var(--anchor-width)] origin-[var(--transform-origin)] overflow-hidden rounded-xl border border-transparent glass-overlay text-popover-foreground transition-opacity duration-150 ease-out outline-none data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-100 data-starting-style:scale-[0.98] data-starting-style:opacity-0 motion-safe:transition-[opacity,scale]">
             <SelectPrimitive.ScrollUpArrow className="sticky top-0 z-10 flex h-7 w-full items-center justify-center border-b bg-popover/95 text-muted-foreground backdrop-blur">
               <IconoChevronArriba className="size-4" />
             </SelectPrimitive.ScrollUpArrow>

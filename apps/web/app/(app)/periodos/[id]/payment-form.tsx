@@ -44,7 +44,7 @@ export function PaymentForm({
       className={
         modal
           ? "flex flex-col gap-5"
-          : "flex flex-col gap-4 rounded-2xl border border-transparent bg-card p-5 shadow-surface"
+          : "flex flex-col gap-4 rounded-2xl border border-transparent glass p-5"
       }
     >
       <div

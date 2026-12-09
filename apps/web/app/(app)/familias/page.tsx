@@ -1,7 +1,4 @@
-import {
-  IconoActividad,
-  IconoFamilias,
-} from "@workspace/ui/components/iconos"
+import { IconoActividad, IconoFamilias } from "@workspace/ui/components/iconos"
 
 import { Badge } from "@workspace/ui/components/badge"
 import { EmptyState } from "@workspace/ui/components/empty-state"

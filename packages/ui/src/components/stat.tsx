@@ -53,7 +53,7 @@ function Stat({
     <div
       data-slot="stat"
       className={cn(
-        "flex flex-col gap-3 rounded-2xl border border-transparent bg-card p-5 shadow-surface",
+        "flex flex-col gap-3 rounded-2xl border border-transparent glass p-5",
         className
       )}
       {...props}

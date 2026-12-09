@@ -38,13 +38,16 @@ export function MobileNavigation({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         aria-label="Abrir el menú"
-        className="-ml-2 flex size-10 items-center justify-center rounded-xl transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+        className="-ml-1 flex size-10 items-center justify-center rounded-full glass-control transition-[background-color,box-shadow] outline-none hover:bg-[var(--glass-lens)] focus-visible:ring-2 focus-visible:ring-ring md:hidden"
       >
         <IconoMenu className="size-5" />
       </DialogTrigger>
       <DialogPortal>
         <DialogBackdrop />
-        <DialogPopup className="top-0 left-0 h-dvh max-h-dvh w-auto max-w-[calc(100vw-3rem)] translate-x-0 translate-y-0 rounded-none border-0 bg-neutral-950 text-neutral-100 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:-translate-x-full data-ending-style:translate-y-0 data-ending-style:scale-100 data-ending-style:duration-200 data-starting-style:-translate-x-full data-starting-style:translate-y-0 data-starting-style:scale-100">
+        <DialogPopup
+          vidrio={false}
+          className="top-0 left-0 h-dvh max-h-dvh w-auto max-w-[calc(100vw-3rem)] translate-x-0 translate-y-0 rounded-none border-0 text-neutral-100 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:-translate-x-full data-ending-style:translate-y-0 data-ending-style:scale-100 data-ending-style:opacity-100 data-ending-style:duration-200 data-starting-style:-translate-x-full data-starting-style:translate-y-0 data-starting-style:scale-100 data-starting-style:opacity-100"
+        >
           <DialogTitle className="sr-only">Navegación</DialogTitle>
           <div className="h-full" onClick={closeOnLink}>
             <BarraLateral

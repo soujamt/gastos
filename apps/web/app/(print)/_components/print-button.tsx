@@ -1,8 +1,6 @@
 "use client"
 
-import {
-  IconoImprimir,
-} from "@workspace/ui/components/iconos"
+import { IconoImprimir } from "@workspace/ui/components/iconos"
 
 import { Button } from "@workspace/ui/components/button"
 

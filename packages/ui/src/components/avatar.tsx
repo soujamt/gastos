@@ -14,7 +14,8 @@ const tints = [
 /** Tinte estable por nombre: la misma persona conserva su color entre vistas. */
 function tintFor(seed: string) {
   let hash = 0
-  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) | 0
+  for (let i = 0; i < seed.length; i++)
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0
   return tints[Math.abs(hash) % tints.length] as string
 }
 

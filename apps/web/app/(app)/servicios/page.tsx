@@ -1,9 +1,5 @@
-import {
-  IconoActividad,
-  IconoServicios,
-} from "@workspace/ui/components/iconos"
+import { IconoActividad, IconoServicios } from "@workspace/ui/components/iconos"
 
-import { Badge } from "@workspace/ui/components/badge"
 import { EmptyState } from "@workspace/ui/components/empty-state"
 import { StatusDot } from "@workspace/ui/components/status-dot"
 import {

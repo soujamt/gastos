@@ -1,10 +1,7 @@
 "use client"
 
 import * as React from "react"
-import {
-  IconoCheckCirculo,
-  IconoError,
-} from "@workspace/ui/components/iconos"
+import { IconoCheckCirculo, IconoError } from "@workspace/ui/components/iconos"
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, toast, type ToasterProps } from "sonner"
 
@@ -29,14 +26,14 @@ function Toaster(props: ToasterProps) {
       toastOptions={{
         closeButtonAriaLabel: "Cerrar aviso",
         classNames: {
-          toast: "!shadow-overlay !border-transparent !rounded-xl !gap-2.5",
+          toast: "!glass-overlay !border-transparent !rounded-2xl !gap-2.5",
           title: "!font-medium",
           description: "!text-muted-foreground",
         },
       }}
       style={
         {
-          "--normal-bg": "var(--popover)",
+          "--normal-bg": "var(--glass-fill-strong)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "transparent",
           "--border-radius": "var(--radius)",

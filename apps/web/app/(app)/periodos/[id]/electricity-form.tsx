@@ -17,6 +17,7 @@ import { cn } from "@workspace/ui/lib/utils"
 import { computeShares, restoKwh } from "@/lib/prorrateo"
 
 import type { ElectricityState, saveElectricity } from "../actions"
+import { campoTabla, etiquetaCampo, filaTarjeta } from "./tarjetas-movil"
 
 type FamilyRow = { id: number; name: string; hasSubmeter: boolean }
 
@@ -25,8 +26,6 @@ type ReadingState = Record<number, { previous: string; current: string }>
 export type ElectricityInitial = {
   totalAmount: string
   totalMeterKwh: string
-  meterPrev: string
-  meterCurr: string
   issueDate: string
   readings: ReadingState
 }
@@ -133,6 +132,8 @@ export function ElectricityForm({
 
   const { totalKwh, shares } = computeShares(num(totalAmount), shareInput)
   const shareById = new Map(shares.map((s) => [s.id, s]))
+  const restoShare = resto ? shareById.get(resto.id) : undefined
+  const restoPct = restoShare ? (restoShare.percentage * 100).toFixed(1) : "0.0"
   const nameById = new Map(families.map((f) => [f.id, f.name]))
 
   // Los montos se redondean a soles enteros, así que lo repartido puede diferir
@@ -145,7 +146,7 @@ export function ElectricityForm({
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-6 rounded-2xl border border-transparent bg-card p-5 shadow-surface sm:p-6"
+      className="flex flex-col gap-6 rounded-2xl border border-transparent glass p-5 sm:p-6"
     >
       <input type="hidden" name="serviceId" value={serviceId} />
 
@@ -189,9 +190,10 @@ export function ElectricityForm({
         </p>
       ) : null}
 
+      {/* Debajo de sm cada familia es una tarjeta (ver tarjetas-movil.ts). */}
       <div className="overflow-hidden rounded-xl border">
-        <Table>
-          <TableHeader>
+        <Table className="max-sm:block">
+          <TableHeader className="max-sm:hidden">
             <TableRow>
               <TableHead>Familia</TableHead>
               <TableHead className="w-28">Lect. anterior</TableHead>
@@ -201,7 +203,7 @@ export function ElectricityForm({
               <TableHead className="w-28 text-right">A pagar</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className="max-sm:block">
             {submetered.map((fam) => {
               const r = readings[fam.id] ?? { previous: "", current: "" }
               const share = shareById.get(fam.id)
@@ -214,47 +216,77 @@ export function ElectricityForm({
                 Number.isFinite(typed)
                   ? typed - last.current
                   : 0
+              const kwh = share?.kwh ?? 0
+              const pct = share ? (share.percentage * 100).toFixed(1) : "0.0"
               return (
                 <Fragment key={fam.id}>
-                  <TableRow className={cn(gap !== 0 && "border-b-0")}>
-                    <TableCell className="font-medium">{fam.name}</TableCell>
-                    <TableCell>
+                  <TableRow
+                    className={cn(filaTarjeta, gap !== 0 && "border-b-0")}
+                  >
+                    <TableCell className="font-medium max-sm:p-0">
+                      {fam.name}
+                      <span className="block text-xs font-normal text-muted-foreground tabular-nums sm:hidden">
+                        {kwh} kWh · {pct}%
+                      </span>
+                    </TableCell>
+                    <TableCell className="max-sm:order-2 max-sm:p-0">
+                      <label
+                        htmlFor={`prev_${fam.id}`}
+                        className={etiquetaCampo}
+                      >
+                        Lectura anterior
+                        <span className="sr-only"> de {fam.name}</span>
+                      </label>
                       <Input
+                        id={`prev_${fam.id}`}
                         name={`prev_${fam.id}`}
                         type="number"
                         min="0"
+                        inputMode="numeric"
                         value={r.previous}
                         onChange={(e) =>
                           setReading(fam.id, "previous", e.target.value)
                         }
-                        className="h-9"
+                        className={campoTabla}
                       />
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="max-sm:order-3 max-sm:p-0">
+                      <label
+                        htmlFor={`curr_${fam.id}`}
+                        className={etiquetaCampo}
+                      >
+                        Lectura actual
+                        <span className="sr-only"> de {fam.name}</span>
+                      </label>
                       <Input
+                        id={`curr_${fam.id}`}
                         name={`curr_${fam.id}`}
                         type="number"
                         min="0"
+                        inputMode="numeric"
                         value={r.current}
                         onChange={(e) =>
                           setReading(fam.id, "current", e.target.value)
                         }
-                        className="h-9"
+                        className={campoTabla}
                       />
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {share?.kwh ?? 0}
+                    <TableCell className="text-right tabular-nums max-sm:hidden">
+                      {kwh}
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground tabular-nums">
-                      {share ? (share.percentage * 100).toFixed(1) : "0.0"}%
+                    <TableCell className="text-right text-muted-foreground tabular-nums max-sm:hidden">
+                      {pct}%
                     </TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">
+                    <TableCell className="text-right font-medium tabular-nums max-sm:order-1 max-sm:p-0">
                       {soles.format(share?.amount ?? 0)}
                     </TableCell>
                   </TableRow>
                   {gap !== 0 && last ? (
-                    <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={6} className="pt-0">
+                    <TableRow className="hover:bg-transparent max-sm:block">
+                      <TableCell
+                        colSpan={6}
+                        className="pt-0 max-sm:block max-sm:pb-4"
+                      >
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-amber-500/10 px-3 py-2 text-sm whitespace-normal text-amber-900 dark:text-amber-200">
                           <span className="min-w-0 flex-1">
                             {continuityWarning(
@@ -287,29 +319,30 @@ export function ElectricityForm({
             })}
 
             {resto ? (
-              <TableRow className="bg-muted/30">
-                <TableCell className="font-medium">
+              <TableRow className={cn(filaTarjeta, "bg-muted/30")}>
+                <TableCell className="font-medium max-sm:p-0">
                   {resto.name}
                   <span className="ml-2 text-xs text-muted-foreground">
                     (resto)
                   </span>
+                  <span className="block text-xs font-normal text-muted-foreground tabular-nums sm:hidden">
+                    {restoConsumption} kWh · {restoPct}% · lo que queda del
+                    medidor
+                  </span>
                 </TableCell>
                 <TableCell
-                  className="text-xs text-muted-foreground"
+                  className="text-xs text-muted-foreground max-sm:hidden"
                   colSpan={2}
                 >
                   Consumo restante del medidor
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell className="text-right tabular-nums max-sm:hidden">
                   {restoConsumption}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums">
-                  {shareById.get(resto.id)
-                    ? (shareById.get(resto.id)!.percentage * 100).toFixed(1)
-                    : "0.0"}
-                  %
+                <TableCell className="text-right text-muted-foreground tabular-nums max-sm:hidden">
+                  {restoPct}%
                 </TableCell>
-                <TableCell className="text-right font-medium tabular-nums">
+                <TableCell className="text-right font-medium tabular-nums max-sm:order-1 max-sm:p-0">
                   {soles.format(shareById.get(resto.id)?.amount ?? 0)}
                 </TableCell>
               </TableRow>

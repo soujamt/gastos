@@ -36,10 +36,11 @@ export default async function AppLayout({
   const counts = openPeriods ? { "/periodos": openPeriods } : undefined
 
   return (
-    // En escritorio: la barra lateral sobre una carcasa oscura (igual en
-    // ambos temas) y el contenido en un lienzo redondeado que se desplaza por
-    // dentro. En celular, una página normal con la barra en un cajón.
-    <div className="min-h-svh md:flex md:h-svh md:overflow-hidden md:bg-neutral-950">
+    // Vidrio líquido: las luces del fondo quedan fijas y la página se
+    // desplaza entera por encima. En escritorio, la barra lateral es un panel
+    // de vidrio ahumado que se queda quieto; en celular va en un cajón. La
+    // cabecera flota arriba y desenfoca lo que pasa por debajo.
+    <div className="min-h-svh md:flex">
       <a
         href="#contenido"
         className="sr-only rounded-lg bg-background px-3 py-2 text-sm font-medium shadow-overlay focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60]"
@@ -47,13 +48,19 @@ export default async function AppLayout({
         Saltar al contenido
       </a>
 
-      <aside className="hidden md:block" aria-label="Barra lateral">
+      <aside
+        className="hidden md:sticky md:top-0 md:block md:h-svh md:self-start"
+        aria-label="Barra lateral"
+      >
         <BarraLateral isAdmin={isAdmin} counts={counts} cuenta={cuenta} />
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
-        <div className="flex min-h-0 flex-1 flex-col md:overflow-hidden md:rounded-2xl md:bg-background md:shadow-panel">
-          <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-3 border-b border-border/70 bg-background/80 px-4 backdrop-blur-xl sm:px-6 md:static md:bg-transparent md:backdrop-blur-none [@media(prefers-reduced-transparency:reduce)]:bg-background">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-40 shrink-0">
+          {/* Borde de desplazamiento en vez de una línea: el contenido se
+              desenfoca y se desvanece al pasar por debajo. */}
+          <div aria-hidden="true" className="scroll-edge" />
+          <div className="mx-auto flex h-14 w-full max-w-[1280px] items-center gap-3 px-4 sm:px-6 lg:px-8">
             <MobileNavigation
               isAdmin={isAdmin}
               counts={counts}
@@ -65,17 +72,13 @@ export default async function AppLayout({
             <div className="flex shrink-0 items-center gap-1">
               <ThemeToggle />
             </div>
-          </header>
-          <main
-            id="contenido"
-            tabIndex={-1}
-            className="flex-1 outline-none md:min-h-0 md:overflow-y-auto md:overscroll-contain"
-          >
-            <div className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-              {children}
-            </div>
-          </main>
-        </div>
+          </div>
+        </header>
+        <main id="contenido" tabIndex={-1} className="flex-1 outline-none">
+          <div className="mx-auto w-full max-w-[1280px] px-4 pt-4 pb-8 sm:px-6 sm:pt-6 sm:pb-10 lg:px-8">
+            {children}
+          </div>
+        </main>
       </div>
       <Toaster />
       <FlashToast flash={flashMessage} />

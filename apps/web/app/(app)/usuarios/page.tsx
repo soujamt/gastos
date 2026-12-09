@@ -1,6 +1,4 @@
-import {
-  IconoUsuarios,
-} from "@workspace/ui/components/iconos"
+import { IconoUsuarios } from "@workspace/ui/components/iconos"
 
 import { AvatarLabel } from "@workspace/ui/components/avatar"
 import { StatusDot } from "@workspace/ui/components/status-dot"

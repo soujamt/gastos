@@ -78,10 +78,10 @@ function CuentaLateral({ cuenta }: { cuenta: Cuenta }) {
 }
 
 /**
- * Barra lateral al estilo de oti-app, en una sola columna: sobre la carcasa
- * oscura (igual en ambos temas), una superficie un escalón más clara con la
- * marca, el menú y la cuenta al pie. Va en el ámbito .dark para que los
- * colores de marca usen su versión para fondo oscuro.
+ * Barra lateral al estilo de oti-app, en una sola columna: un panel de vidrio
+ * ahumado (oscuro en ambos temas) que flota sobre el fondo, con la marca, el
+ * menú y la cuenta al pie. Va en el ámbito .dark para que los colores de
+ * marca usen su versión para fondo oscuro.
  */
 export function BarraLateral({
   isAdmin,
@@ -97,7 +97,7 @@ export function BarraLateral({
 }) {
   return (
     <div className="dark flex h-full w-[16.5rem] shrink-0 p-2">
-      <div className="flex h-full w-full flex-col rounded-2xl bg-white/[0.035] p-2 shadow-[inset_0_0_0_1px_oklch(1_0_0/0.05),inset_0_1px_0_oklch(1_0_0/0.04)]">
+      <div className="flex h-full w-full flex-col rounded-[20px] glass-smoke p-2">
         <div className="flex h-12 shrink-0 items-center gap-2 pl-1">
           <Link
             href="/"

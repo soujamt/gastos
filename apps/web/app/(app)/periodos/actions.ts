@@ -225,12 +225,6 @@ export async function saveElectricity(
 
   const serviceId = Number(formData.get("serviceId"))
   const totalAmount = Number(formData.get("totalAmount"))
-  const meterPrev = formData.get("meterPrev")
-    ? Number(formData.get("meterPrev"))
-    : null
-  const meterCurr = formData.get("meterCurr")
-    ? Number(formData.get("meterCurr"))
-    : null
   const totalMeterKwhRaw = formData.get("totalMeterKwh")
   const totalMeterKwh = totalMeterKwhRaw ? Number(totalMeterKwhRaw) : null
   const issueDateRaw = formData.get("issueDate")
@@ -297,8 +291,6 @@ export async function saveElectricity(
       update: {
         totalAmount,
         totalKwh: billKwh,
-        meterPrev,
-        meterCurr,
         issueDate,
       },
       create: {
@@ -306,8 +298,6 @@ export async function saveElectricity(
         serviceId,
         totalAmount,
         totalKwh: billKwh,
-        meterPrev,
-        meterCurr,
         issueDate,
       },
     })

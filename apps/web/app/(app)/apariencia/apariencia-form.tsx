@@ -66,34 +66,51 @@ const MODOS = [
   },
 ] as const
 
-/** La app en miniatura: carcasa, barra lateral y lienzo claro u oscuro. */
+/**
+ * La app en miniatura: el fondo con su luz, la barra lateral de vidrio
+ * ahumado y una tarjeta de vidrio, en claro u oscuro.
+ */
 function MiniaturaModo({ oscuro }: { oscuro: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="flex h-20 gap-1.5 overflow-hidden rounded-lg border bg-neutral-950 p-1.5"
+      className={cn(
+        "flex h-20 gap-1.5 overflow-hidden rounded-lg border p-1.5",
+        oscuro
+          ? "bg-[oklch(0.155_0.01_265)] bg-[radial-gradient(90%_110%_at_100%_0%,oklch(0.45_0.14_260/0.55),transparent)]"
+          : "bg-[oklch(0.972_0.006_250)] bg-[radial-gradient(90%_110%_at_100%_0%,oklch(0.82_0.1_245/0.6),transparent)]"
+      )}
     >
-      <span className="flex w-1/4 flex-col gap-1 rounded-md bg-white/[0.06] p-1">
+      <span
+        className={cn(
+          "flex w-1/4 flex-col gap-1 rounded-md p-1 ring-1 ring-white/10 ring-inset",
+          oscuro
+            ? "bg-[oklch(0.215_0.012_265/0.8)]"
+            : "bg-[oklch(0.17_0.012_265/0.92)]"
+        )}
+      >
         <span className="h-1.5 w-3/4 rounded-full bg-white/20" />
         <span className="h-1.5 w-full rounded-full bg-primary" />
         <span className="h-1.5 w-2/3 rounded-full bg-white/20" />
       </span>
       <span
         className={cn(
-          "flex flex-1 flex-col gap-1.5 rounded-md p-2",
-          oscuro ? "bg-neutral-900" : "bg-white"
+          "flex flex-1 flex-col gap-1.5 rounded-md p-2 ring-1 ring-inset",
+          oscuro
+            ? "bg-white/[0.06] ring-white/10"
+            : "bg-white/75 shadow-xs ring-white"
         )}
       >
         <span
           className={cn(
             "h-1.5 w-1/2 rounded-full",
-            oscuro ? "bg-neutral-700" : "bg-neutral-200"
+            oscuro ? "bg-white/20" : "bg-neutral-200"
           )}
         />
         <span
           className={cn(
             "h-1.5 w-1/3 rounded-full",
-            oscuro ? "bg-neutral-800" : "bg-neutral-100"
+            oscuro ? "bg-white/10" : "bg-neutral-100"
           )}
         />
         <span className="mt-auto h-3.5 w-1/3 rounded-sm bg-primary" />
@@ -193,7 +210,7 @@ function ModoDeColor() {
                     "flex size-5 items-center justify-center rounded-full border transition-colors",
                     elegido
                       ? "border-transparent bg-primary text-primary-foreground"
-                      : "bg-card"
+                      : "bg-field"
                   )}
                 >
                   {elegido ? <IconoCheck className="size-3.5" /> : null}

@@ -2,9 +2,7 @@
 
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
-import {
-  IconoCerrar,
-} from "@workspace/ui/components/iconos"
+import { IconoCerrar } from "@workspace/ui/components/iconos"
 
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -23,7 +21,7 @@ function DialogBackdrop({
   return (
     <DialogPrimitive.Backdrop
       className={cn(
-        "fixed inset-0 z-50 min-h-dvh bg-black/40 backdrop-blur-[2px] transition-opacity duration-200 ease-out data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:opacity-0 supports-[-webkit-touch-callout:none]:absolute",
+        "fixed inset-0 z-50 min-h-dvh bg-black/30 backdrop-blur-[2px] transition-opacity duration-200 ease-out data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:opacity-0 supports-[-webkit-touch-callout:none]:absolute",
         className
       )}
       {...props}
@@ -34,12 +32,17 @@ function DialogBackdrop({
 function DialogPopup({
   className,
   children,
+  vidrio = true,
   ...props
-}: DialogPrimitive.Popup.Props) {
+}: DialogPrimitive.Popup.Props & {
+  /** false: sin material propio, para piezas que traen su vidrio adentro. */
+  vidrio?: boolean
+}) {
   return (
     <DialogPrimitive.Popup
       className={cn(
-        "fixed top-1/2 left-1/2 z-50 flex max-h-[min(88dvh,780px)] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-transparent bg-card text-card-foreground shadow-overlay transition-opacity duration-200 ease-out outline-none data-ending-style:translate-y-[calc(-50%+8px)] data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:translate-y-[calc(-50%+8px)] data-starting-style:scale-[0.98] data-starting-style:opacity-0 motion-safe:transition-[opacity,translate,scale] sm:w-[calc(100%-3rem)]",
+        "fixed top-1/2 left-1/2 z-50 flex max-h-[min(88dvh,780px)] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-transparent text-card-foreground transition-opacity duration-200 ease-out outline-none data-ending-style:translate-y-[calc(-50%+8px)] data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:translate-y-[calc(-50%+8px)] data-starting-style:scale-[0.98] data-starting-style:opacity-0 motion-safe:transition-[opacity,translate,scale] sm:w-[calc(100%-3rem)]",
+        vidrio && "glass-overlay",
         className
       )}
       {...props}

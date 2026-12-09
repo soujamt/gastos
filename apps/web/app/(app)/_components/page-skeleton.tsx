@@ -15,11 +15,14 @@ const statColumns = {
 export function PageSkeleton({
   hero = false,
   stats,
+  tabs = false,
   chart = false,
   rows = 0,
 }: {
   hero?: boolean
   stats?: keyof typeof statColumns
+  /** La página reparte su contenido en pestañas. */
+  tabs?: boolean
   chart?: boolean
   rows?: number
 }) {
@@ -51,10 +54,12 @@ export function PageSkeleton({
         </div>
       ) : null}
 
+      {tabs ? <Skeleton className="h-11 w-full rounded-xl sm:w-96" /> : null}
+
       {chart ? <Skeleton className="h-80 rounded-2xl" /> : null}
 
       {rows > 0 ? (
-        <div className="overflow-hidden rounded-2xl border border-transparent bg-card shadow-surface">
+        <div className="overflow-hidden rounded-2xl border border-transparent glass">
           <div className="flex items-center gap-3 border-b px-5 py-4 sm:px-6">
             <Skeleton className="h-4 w-32" />
           </div>
