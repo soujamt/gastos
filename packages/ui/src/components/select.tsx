@@ -22,6 +22,8 @@ type SelectOption = {
 type SelectProps = {
   children: React.ReactNode
   className?: string
+  /** Clases del valor mostrado (p. ej. bajarlo bajo una etiqueta flotante). */
+  valueClassName?: string
   defaultValue?: SelectValue
   value?: SelectValue
   name?: string
@@ -78,6 +80,7 @@ function optionsFromChildren(children: React.ReactNode): SelectOption[] {
 function Select({
   children,
   className,
+  valueClassName,
   defaultValue,
   value,
   name,
@@ -138,7 +141,10 @@ function Select({
       >
         <SelectPrimitive.Value
           placeholder={placeholder}
-          className="min-w-0 flex-1 truncate data-placeholder:text-muted-foreground"
+          className={cn(
+            "min-w-0 flex-1 truncate data-placeholder:text-muted-foreground",
+            valueClassName
+          )}
         />
         <SelectPrimitive.Icon className="flex size-5 shrink-0 items-center justify-center text-muted-foreground transition-transform duration-200 group-data-popup-open:rotate-180 group-data-popup-open:text-foreground">
           <IconoChevronAbajo className="size-5" />

@@ -4,9 +4,10 @@ import { useActionState, useEffect, useRef } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { DialogClose } from "@workspace/ui/components/dialog"
-import { Input } from "@workspace/ui/components/input"
-import { Label } from "@workspace/ui/components/label"
-import { Select } from "@workspace/ui/components/select"
+import {
+  FloatingInput,
+  FloatingSelect,
+} from "@workspace/ui/components/floating-field"
 import { PaymentMethod } from "@/lib/generated/prisma/enums"
 import { paymentMethodLabels } from "@/lib/labels"
 
@@ -53,49 +54,51 @@ export function PaymentForm({
             : "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
         }
       >
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="familyId">Familia</Label>
-          <Select id="familyId" name="familyId" required>
-            {families.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="amount">Monto (S/)</Label>
-          <Input
-            id="amount"
-            name="amount"
-            type="number"
-            step="0.01"
-            min="0"
-            placeholder="0.00"
-            required
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="paidAt">Fecha</Label>
-          <Input id="paidAt" name="paidAt" type="date" defaultValue={today} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="method">Método</Label>
-          <Select id="method" name="method" defaultValue={PaymentMethod.CASH}>
-            {Object.values(PaymentMethod).map((m) => (
-              <option key={m} value={m}>
-                {paymentMethodLabels[m]}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <FloatingSelect id="familyId" name="familyId" label="Familia" required>
+          {families.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+        </FloatingSelect>
+        <FloatingInput
+          id="amount"
+          name="amount"
+          type="number"
+          label="Monto (S/)"
+          hint="0.00"
+          step="0.01"
+          min="0"
+          inputMode="decimal"
+          required
+        />
+        <FloatingInput
+          id="paidAt"
+          name="paidAt"
+          type="date"
+          label="Fecha"
+          fixedLabel
+          defaultValue={today}
+        />
+        <FloatingSelect
+          id="method"
+          name="method"
+          label="Método"
+          defaultValue={PaymentMethod.CASH}
+        >
+          {Object.values(PaymentMethod).map((m) => (
+            <option key={m} value={m}>
+              {paymentMethodLabels[m]}
+            </option>
+          ))}
+        </FloatingSelect>
       </div>
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-1 flex-col gap-1.5">
-          <Label htmlFor="note">Nota (opcional)</Label>
-          <Input id="note" name="note" placeholder="Referencia, observación…" />
-        </div>
-      </div>
+      <FloatingInput
+        id="note"
+        name="note"
+        label="Nota (opcional)"
+        hint="Referencia, observación…"
+      />
 
       {state?.error ? (
         <p
