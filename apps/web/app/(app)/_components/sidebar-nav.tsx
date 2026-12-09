@@ -66,12 +66,9 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
         icon: IconoUsuarios,
         adminOnly: true,
       },
-      {
-        href: "/configuracion",
-        label: "Configuración",
-        icon: IconoApariencia,
-        adminOnly: true,
-      },
+      // De todos: el modo de color es de cada persona; el color del
+      // sistema, dentro de la página, solo lo cambia un administrador.
+      { href: "/apariencia", label: "Apariencia", icon: IconoApariencia },
     ],
   },
 ]

@@ -1,0 +1,506 @@
+"use client"
+
+import {
+  useActionState,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react"
+import { useTheme } from "next-themes"
+
+import {
+  IconoApariencia,
+  IconoCheck,
+  IconoLuna,
+  IconoSol,
+} from "@workspace/ui/components/iconos"
+import { Input } from "@workspace/ui/components/input"
+import { cn } from "@workspace/ui/lib/utils"
+
+import {
+  COLOR_PREDETERMINADO,
+  PALETAS,
+  PATRON_HEX,
+  esColorLibre,
+  estilosDe,
+  paletaDe,
+  type Paleta,
+} from "@/lib/paletas"
+
+import { BarraGuardado } from "../_components/barra-guardado"
+import { SeccionAjustes } from "../_components/seccion-ajustes"
+import { guardarColorSistema } from "./actions"
+
+/** El <style> del layout raíz: aquí se reescribe para previsualizar. */
+const ID_ESTILOS = "estilos-apariencia"
+/** El color con que arranca «Otro color» si no había uno. */
+const COLOR_LIBRE_INICIAL = "#1d4ed8"
+const ARCOIRIS =
+  "conic-gradient(from 0deg, #ef4444, #f59e0b, #84cc16, #10b981, #0ea5e9, #6366f1, #d946ef, #ef4444)"
+
+const borde =
+  "border-[color-mix(in_oklab,var(--primary-text)_55%,var(--border))]"
+
+// El tema solo se conoce en el cliente: hasta montar, nada aparece elegido.
+const noopSubscribe = () => () => {}
+function useMounted() {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
+  )
+}
+
+const MODOS = [
+  {
+    valor: "light",
+    nombre: "Claro",
+    descripcion: "Fondo blanco",
+    icono: IconoSol,
+  },
+  {
+    valor: "dark",
+    nombre: "Oscuro",
+    descripcion: "Fondo negro",
+    icono: IconoLuna,
+  },
+] as const
+
+/** La app en miniatura: carcasa, barra lateral y lienzo claro u oscuro. */
+function MiniaturaModo({ oscuro }: { oscuro: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-20 gap-1.5 overflow-hidden rounded-lg border bg-neutral-950 p-1.5"
+    >
+      <span className="flex w-1/4 flex-col gap-1 rounded-md bg-white/[0.06] p-1">
+        <span className="h-1.5 w-3/4 rounded-full bg-white/20" />
+        <span className="h-1.5 w-full rounded-full bg-primary" />
+        <span className="h-1.5 w-2/3 rounded-full bg-white/20" />
+      </span>
+      <span
+        className={cn(
+          "flex flex-1 flex-col gap-1.5 rounded-md p-2",
+          oscuro ? "bg-neutral-900" : "bg-white"
+        )}
+      >
+        <span
+          className={cn(
+            "h-1.5 w-1/2 rounded-full",
+            oscuro ? "bg-neutral-700" : "bg-neutral-200"
+          )}
+        />
+        <span
+          className={cn(
+            "h-1.5 w-1/3 rounded-full",
+            oscuro ? "bg-neutral-800" : "bg-neutral-100"
+          )}
+        />
+        <span className="mt-auto h-3.5 w-1/3 rounded-sm bg-primary" />
+      </span>
+    </span>
+  )
+}
+
+/**
+ * Una opción de un grupo de elección única: un radio nativo, oculto, y la
+ * tarjeta como su etiqueta. Las flechas del teclado cambian de opción y el
+ * lector de pantalla anuncia «1 de 13, marcado».
+ */
+function Opcion({
+  name,
+  value,
+  checked,
+  disabled,
+  onSelect,
+  className,
+  children,
+}: {
+  name: string
+  value: string
+  checked: boolean
+  disabled?: boolean
+  onSelect: () => void
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <label
+      className={cn(
+        "cursor-pointer rounded-xl border has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-not-allowed",
+        className
+      )}
+    >
+      <input
+        type="radio"
+        name={name}
+        value={value}
+        checked={checked}
+        disabled={disabled}
+        onChange={onSelect}
+        className="sr-only"
+      />
+      {children}
+    </label>
+  )
+}
+
+/** Claro u oscuro: de cada persona y se aplica al momento. */
+function ModoDeColor() {
+  const { resolvedTheme, setTheme } = useTheme()
+  const actual = useMounted() ? resolvedTheme : undefined
+
+  return (
+    <SeccionAjustes
+      id="apariencia-modo"
+      icono={IconoSol}
+      titulo="Modo de color"
+      descripcion="Solo para ti y en este navegador. Se aplica al momento."
+    >
+      <div
+        role="radiogroup"
+        aria-labelledby="apariencia-modo-titulo"
+        className="grid gap-3 sm:grid-cols-2"
+      >
+        {MODOS.map(({ valor, nombre, descripcion, icono: IconoModo }) => {
+          const elegido = actual === valor
+          return (
+            <Opcion
+              key={valor}
+              name="modo-de-color"
+              value={valor}
+              checked={elegido}
+              onSelect={() => setTheme(valor)}
+              className={cn(
+                "flex flex-col gap-3 p-2.5 transition-[border-color,box-shadow] duration-150",
+                elegido
+                  ? cn(borde, "shadow-[0_0_0_1px_var(--primary-text)]")
+                  : "hover:border-foreground/20"
+              )}
+            >
+              <MiniaturaModo oscuro={valor === "dark"} />
+              <span className="flex items-center gap-2 px-0.5">
+                <IconoModo className="size-4 text-muted-foreground" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">{nombre}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {descripcion}
+                  </span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "flex size-5 items-center justify-center rounded-full border transition-colors",
+                    elegido
+                      ? "border-transparent bg-primary text-primary-foreground"
+                      : "bg-card"
+                  )}
+                >
+                  {elegido ? <IconoCheck className="size-3.5" /> : null}
+                </span>
+              </span>
+            </Opcion>
+          )
+        })}
+      </div>
+    </SeccionAjustes>
+  )
+}
+
+function Muestra({
+  paleta,
+  className,
+}: {
+  paleta: Paleta
+  className?: string
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "block shrink-0 rounded-full ring-1 ring-black/10 ring-inset dark:ring-white/15",
+        className
+      )}
+      style={{ background: paleta.claro.primario }}
+    />
+  )
+}
+
+/** Un botón y una etiqueta pintados con la paleta: así se verá. */
+function Previsualizacion({ paleta }: { paleta: Paleta }) {
+  const { resolvedTheme } = useTheme()
+  const colores = resolvedTheme === "dark" ? paleta.oscuro : paleta.claro
+
+  return (
+    <span aria-hidden="true" className="flex items-center gap-2">
+      <span
+        className="rounded-md px-2.5 py-1 text-xs font-medium shadow-xs"
+        style={{ background: colores.primario, color: colores.texto }}
+      >
+        Botón
+      </span>
+      <span
+        className="rounded-md px-2 py-1 text-xs font-medium"
+        style={{
+          background: `color-mix(in oklab, ${colores.acento} 14%, transparent)`,
+          color: colores.acento,
+        }}
+      >
+        Etiqueta
+      </span>
+    </span>
+  )
+}
+
+/**
+ * Color libre: la muestra abre el selector del sistema y el campo acepta el
+ * código #RRGGBB. Cambia en vivo mientras se elige.
+ */
+function SelectorColorLibre({
+  valor,
+  disabled,
+  onCambiar,
+}: {
+  valor: string
+  disabled: boolean
+  onCambiar: (valor: string) => void
+}) {
+  const [texto, setTexto] = useState(valor.toUpperCase())
+  // Si el color cambia desde fuera (Descartar, el selector), el campo lo sigue.
+  const [valorPrevio, setValorPrevio] = useState(valor)
+  if (valor !== valorPrevio) {
+    setValorPrevio(valor)
+    setTexto(valor.toUpperCase())
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <label
+        className={cn(
+          "relative block size-9 shrink-0 cursor-pointer overflow-hidden rounded-lg ring-1 ring-black/10 ring-inset focus-within:ring-2 focus-within:ring-ring dark:ring-white/15",
+          disabled && "cursor-not-allowed opacity-60"
+        )}
+        style={{ background: valor }}
+      >
+        <input
+          type="color"
+          value={valor}
+          disabled={disabled}
+          aria-label="Color personalizado del sistema"
+          onChange={(evento) => {
+            const elegido = evento.target.value.toLowerCase()
+            setTexto(elegido.toUpperCase())
+            onCambiar(elegido)
+          }}
+          className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        />
+      </label>
+      <Input
+        value={texto}
+        disabled={disabled}
+        maxLength={7}
+        spellCheck={false}
+        autoComplete="off"
+        aria-label="Código hexadecimal del color"
+        onChange={(evento) => {
+          const escrito = evento.target.value.trim()
+          const conAlmohadilla = escrito.startsWith("#")
+            ? escrito
+            : `#${escrito}`
+          setTexto(conAlmohadilla.toUpperCase())
+          if (PATRON_HEX.test(conAlmohadilla.toLowerCase())) {
+            onCambiar(conAlmohadilla.toLowerCase())
+          }
+        }}
+        onBlur={() => setTexto(valor.toUpperCase())}
+        className="h-9 w-28 font-mono uppercase"
+      />
+    </div>
+  )
+}
+
+/**
+ * Apariencia: el modo de color de cada persona y, para un administrador, el
+ * color principal del sistema (para todos). El color elegido se ve aplicado
+ * en la página antes de guardar; si se sale sin guardar, vuelve el guardado.
+ */
+export function AparienciaForm({
+  colorGuardado,
+  puedeEditar,
+}: {
+  colorGuardado: string
+  puedeEditar: boolean
+}) {
+  const [borrador, setBorrador] = useState(colorGuardado)
+  // El último color libre, para volver a él al elegir otra vez «Otro color».
+  const [ultimoLibre, setUltimoLibre] = useState(
+    esColorLibre(colorGuardado) ? colorGuardado : COLOR_LIBRE_INICIAL
+  )
+  const [state, formAction, enviando] = useActionState(
+    guardarColorSistema,
+    undefined
+  )
+
+  // Previsualización en vivo; al salir de la página, vuelve lo guardado.
+  useEffect(() => {
+    const estilos = document.getElementById(ID_ESTILOS)
+    if (estilos) estilos.textContent = estilosDe(borrador)
+  }, [borrador])
+
+  useEffect(
+    () => () => {
+      const estilos = document.getElementById(ID_ESTILOS)
+      if (estilos) estilos.textContent = estilosDe(colorGuardado)
+    },
+    [colorGuardado]
+  )
+
+  const hayCambios = borrador !== colorGuardado
+  const libre = esColorLibre(borrador)
+
+  return (
+    <form action={formAction} className="flex flex-col">
+      <div className="flex flex-col divide-y [&>*]:py-8 [&>*:first-child]:pt-0">
+        <ModoDeColor />
+
+        {puedeEditar ? (
+          <SeccionAjustes
+            id="apariencia-color"
+            icono={IconoApariencia}
+            titulo="Color del sistema"
+            descripcion="Para todos: botones, indicadores, avisos y el ingreso. Al elegir uno lo ves aplicado aquí antes de guardar."
+          >
+            <div
+              role="radiogroup"
+              aria-labelledby="apariencia-color-titulo"
+              className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
+            >
+              {PALETAS.map((paleta) => {
+                const elegido = borrador === paleta.valor
+                return (
+                  <Opcion
+                    key={paleta.valor}
+                    name="color"
+                    value={paleta.valor}
+                    checked={elegido}
+                    disabled={enviando}
+                    onSelect={() => setBorrador(paleta.valor)}
+                    className={cn(
+                      "flex items-center gap-2.5 px-3 py-2.5 transition-[border-color,background-color] duration-150",
+                      elegido
+                        ? cn(borde, "bg-primary/10")
+                        : enviando
+                          ? "opacity-60"
+                          : "hover:bg-muted/60"
+                    )}
+                  >
+                    <Muestra paleta={paleta} className="size-6" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">
+                        {paleta.nombre}
+                      </span>
+                      {paleta.valor === COLOR_PREDETERMINADO ? (
+                        <span className="block text-xs text-muted-foreground">
+                          Predeterminado
+                        </span>
+                      ) : null}
+                    </span>
+                    {elegido ? (
+                      <IconoCheck className="size-4 shrink-0 text-primary-text" />
+                    ) : null}
+                  </Opcion>
+                )
+              })}
+              <Opcion
+                name="color"
+                value={libre ? borrador : ultimoLibre}
+                checked={libre}
+                disabled={enviando}
+                onSelect={() => setBorrador(ultimoLibre)}
+                className={cn(
+                  "flex items-center gap-2.5 px-3 py-2.5 transition-[border-color,background-color] duration-150",
+                  libre
+                    ? cn(borde, "bg-primary/10")
+                    : cn(
+                        "border-dashed",
+                        enviando ? "opacity-60" : "hover:bg-muted/60"
+                      )
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className="block size-6 shrink-0 rounded-full ring-1 ring-black/10 ring-inset dark:ring-white/15"
+                  style={{ background: libre ? borrador : ARCOIRIS }}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">
+                    Otro color
+                  </span>
+                  <span
+                    className={cn(
+                      "block truncate text-xs text-muted-foreground",
+                      libre && "font-mono"
+                    )}
+                  >
+                    {libre ? borrador.toUpperCase() : "Cualquier color"}
+                  </span>
+                </span>
+                {libre ? (
+                  <IconoCheck className="size-4 shrink-0 text-primary-text" />
+                ) : null}
+              </Opcion>
+            </div>
+
+            {libre ? (
+              <div className="mt-4 flex flex-col gap-3 rounded-xl border bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">Color personalizado</p>
+                  <p className="text-xs text-pretty text-muted-foreground">
+                    El foco, los textos de acento y el modo oscuro se calculan a
+                    partir de él.
+                  </p>
+                  {paletaDe(borrador).ajustado ? (
+                    <p className="mt-1 text-xs text-pretty text-muted-foreground">
+                      Se ajustó su luminosidad para que el texto del botón se
+                      lea bien (contraste AA).
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <Previsualizacion paleta={paletaDe(borrador)} />
+                  <SelectorColorLibre
+                    valor={borrador}
+                    disabled={enviando}
+                    onCambiar={(valor) => {
+                      setUltimoLibre(valor)
+                      setBorrador(valor)
+                    }}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </SeccionAjustes>
+        ) : null}
+      </div>
+
+      {state?.error ? (
+        <p
+          role="alert"
+          className="mb-3 rounded-xl bg-destructive/8 px-3.5 py-3 text-sm text-destructive"
+        >
+          {state.error}
+        </p>
+      ) : null}
+
+      {puedeEditar ? (
+        <BarraGuardado
+          hayCambios={hayCambios}
+          enviando={enviando}
+          onDescartar={() => setBorrador(colorGuardado)}
+          pendiente="Hay un color sin guardar: se ve solo en esta página"
+          etiqueta="Guardar color"
+        />
+      ) : null}
+    </form>
+  )
+}

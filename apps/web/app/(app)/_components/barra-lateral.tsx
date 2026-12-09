@@ -31,13 +31,7 @@ export type Cuenta = { nombre: string; correo: string; rol: string }
  * Tarjeta de la cuenta al pie de la barra: quién es y su menú (Apariencia,
  * Cerrar sesión). Cerrar sesión envía el formulario oculto de logout.
  */
-function CuentaLateral({
-  cuenta,
-  isAdmin,
-}: {
-  cuenta: Cuenta
-  isAdmin: boolean
-}) {
+function CuentaLateral({ cuenta }: { cuenta: Cuenta }) {
   const salir = useRef<HTMLFormElement>(null)
 
   return (
@@ -64,12 +58,10 @@ function CuentaLateral({
           className="w-[var(--anchor-width)]"
         >
           <DropdownMenuLabel>{cuenta.rol}</DropdownMenuLabel>
-          {isAdmin ? (
-            <DropdownMenuLinkItem render={<Link href="/configuracion" />}>
-              <IconoApariencia />
-              Apariencia
-            </DropdownMenuLinkItem>
-          ) : null}
+          <DropdownMenuLinkItem render={<Link href="/apariencia" />}>
+            <IconoApariencia />
+            Apariencia
+          </DropdownMenuLinkItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
@@ -129,7 +121,7 @@ export function BarraLateral({
         </div>
 
         <div className="mt-2 shrink-0">
-          <CuentaLateral cuenta={cuenta} isAdmin={isAdmin} />
+          <CuentaLateral cuenta={cuenta} />
         </div>
       </div>
     </div>

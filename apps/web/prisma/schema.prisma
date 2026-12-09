@@ -225,3 +225,12 @@ model LoginAttempt {
 
   @@index([email, createdAt])
 }
+
+// ─────────────────────────── Ajustes ───────────────────────────
+
+/// Ajustes de la app para todos los usuarios (p. ej. el color del sistema).
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
