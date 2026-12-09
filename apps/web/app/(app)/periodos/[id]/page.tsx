@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import {
   IconoCheckCirculo,
   IconoEstadoCuenta,
+  IconoMensajeCobro,
   IconoReloj,
   IconoServicios,
   IconoTarjeta,
@@ -27,12 +28,15 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { rutaEstadoPublico } from "@/lib/enlace-estado"
 import { ChargeStatus, ServiceType } from "@/lib/generated/prisma/enums"
 import { chargeStatusLabels, paymentMethodLabels } from "@/lib/labels"
+import { origenDeLaPeticion } from "@/lib/origen"
 import { previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
 import { roundToStep } from "@/lib/statements"
 import { requireAdminPage } from "@/lib/viewer"
+import { enlaceWhatsApp, mensajeEstadoDeCuenta } from "@/lib/whatsapp"
 
 import { ChargeStatusDot } from "../../_components/charge-status"
 import { DeleteButton } from "../../_components/delete-button"
@@ -257,6 +261,27 @@ export default async function PeriodoWorkspacePage({
     { porCobrar: 0, pagado: 0, pendiente: 0 }
   )
 
+  // Cada estado de cuenta se puede mandar por WhatsApp con un enlace de solo
+  // lectura, para las familias que no entran a la app.
+  const origen = await origenDeLaPeticion()
+  const accionesDe = (s: (typeof statements)[number]) => (
+    <AccionesEstado
+      familia={s.family.name}
+      estadoHref={`/estado/${periodId}/${s.familyId}`}
+      whatsappHref={enlaceWhatsApp(
+        mensajeEstadoDeCuenta({
+          familia: s.family.name,
+          periodo: period.label,
+          cargos: Number(s.chargesTotal),
+          deudaAnterior: Number(s.carriedDebt),
+          pagado: Number(s.paymentsTotal),
+          saldo: Number(s.balance),
+          enlace: `${origen}${rutaEstadoPublico(periodId, s.familyId)}`,
+        })
+      )}
+    />
+  )
+
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -446,18 +471,7 @@ export default async function PeriodoWorkspacePage({
                     valueMeta={
                       <ChargeStatusDot status={s.status} className="text-xs" />
                     }
-                    action={
-                      <Link
-                        href={`/estado/${periodId}/${s.familyId}`}
-                        aria-label={`Estado de cuenta de ${s.family.name}`}
-                        className={cn(
-                          buttonVariants({ variant: "ghost", size: "icon-sm" }),
-                          "text-muted-foreground"
-                        )}
-                      >
-                        <IconoEstadoCuenta />
-                      </Link>
-                    }
+                    action={accionesDe(s)}
                   />
                 )
               })}
@@ -473,7 +487,9 @@ export default async function PeriodoWorkspacePage({
                   <TableHead className="text-right">Pagado</TableHead>
                   <TableHead className="text-right">Saldo</TableHead>
                   <TableHead>Estado</TableHead>
-                  <TableHead className="w-12" />
+                  <TableHead className="w-24">
+                    <span className="sr-only">Acciones</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -502,20 +518,7 @@ export default async function PeriodoWorkspacePage({
                       </TableCell>
                       <TableCell><ChargeStatusDot status={s.status} /></TableCell>
                       <TableCell className="text-right">
-                        <Link
-                          href={`/estado/${periodId}/${s.familyId}`}
-                          aria-label={`Estado de cuenta de ${s.family.name}`}
-                          title="Ver estado de cuenta imprimible"
-                          className={cn(
-                            buttonVariants({
-                              variant: "ghost",
-                              size: "icon-sm",
-                            }),
-                            "text-muted-foreground"
-                          )}
-                        >
-                          <IconoEstadoCuenta />
-                        </Link>
+                        {accionesDe(s)}
                       </TableCell>
                     </TableRow>
                   )
@@ -618,6 +621,44 @@ export default async function PeriodoWorkspacePage({
           </div>
         </div>
       ) : null}
+    </div>
+  )
+}
+
+/** Enviar por WhatsApp y abrir el estado de cuenta imprimible de una familia. */
+function AccionesEstado({
+  familia,
+  estadoHref,
+  whatsappHref,
+}: {
+  familia: string
+  estadoHref: string
+  whatsappHref: string
+}) {
+  const icono = cn(
+    buttonVariants({ variant: "ghost", size: "icon-sm" }),
+    "text-muted-foreground"
+  )
+  return (
+    <div className="flex items-center justify-end gap-0.5">
+      <a
+        href={whatsappHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Enviar el estado de cuenta de ${familia} por WhatsApp`}
+        title="Enviar por WhatsApp"
+        className={icono}
+      >
+        <IconoMensajeCobro />
+      </a>
+      <Link
+        href={estadoHref}
+        aria-label={`Estado de cuenta de ${familia}`}
+        title="Ver estado de cuenta imprimible"
+        className={icono}
+      >
+        <IconoEstadoCuenta />
+      </Link>
     </div>
   )
 }

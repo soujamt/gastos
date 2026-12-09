@@ -15,6 +15,7 @@ import { Calendar } from "reicon-react/icons/Calendar"
 import { Card } from "reicon-react/icons/Card"
 import { Category } from "reicon-react/icons/Category"
 import { Chart2 } from "reicon-react/icons/Chart2"
+import { ChatRoundMoney } from "reicon-react/icons/ChatRoundMoney"
 import { Check } from "reicon-react/icons/Check"
 import { CheckCircle } from "reicon-react/icons/CheckCircle"
 import { ChevronDown } from "reicon-react/icons/ChevronDown"
@@ -22,6 +23,7 @@ import { ChevronExpandY } from "reicon-react/icons/ChevronExpandY"
 import { ChevronRight } from "reicon-react/icons/ChevronRight"
 import { ChevronUp } from "reicon-react/icons/ChevronUp"
 import { Clock } from "reicon-react/icons/Clock"
+import { Copy } from "reicon-react/icons/Copy"
 import { DollarCircle } from "reicon-react/icons/DollarCircle"
 import { Envelope } from "reicon-react/icons/Envelope"
 import { Eye } from "reicon-react/icons/Eye"
@@ -98,6 +100,9 @@ export const IconoActualizar = relleno(Refresh, "Actualizar")
 export const IconoMenu = relleno(Menu2, "Menu")
 export const IconoPlegarMenu = relleno(SidebarLeft, "PlegarMenu")
 export const IconoExpandir = relleno(ChevronExpandY, "Expandir")
+export const IconoCopiar = relleno(Copy, "Copiar")
+/** Mensaje con el cobro: enviar el estado de cuenta o recordar una deuda por WhatsApp. */
+export const IconoMensajeCobro = relleno(ChatRoundMoney, "MensajeCobro")
 
 // Estados y datos
 export const IconoCheck = relleno(Check, "Check")
