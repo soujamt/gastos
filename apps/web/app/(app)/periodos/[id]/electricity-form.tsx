@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useState } from "react"
+import { Fragment, useActionState, useState } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { cn } from "@workspace/ui/lib/utils"
 import { computeShares, restoKwh } from "@/lib/prorrateo"
 
 import type { ElectricityState, saveElectricity } from "../actions"
@@ -39,12 +40,45 @@ const soles = new Intl.NumberFormat("es-PE", {
   style: "currency",
   currency: "PEN",
 })
+const plural = new Intl.PluralRules("es")
+const listFormat = new Intl.ListFormat("es", {
+  style: "long",
+  type: "conjunction",
+})
+
+type PreviousReading = { label: string; current: number }
+
+/**
+ * Explica qué pasa si la lectura anterior no es la lectura actual del mes
+ * previo: si es menor, esos kWh ya se cobraron el mes pasado; si es mayor,
+ * nadie los paga a esa familia y terminan en la familia resto.
+ */
+function continuityWarning(
+  gap: number,
+  last: PreviousReading,
+  familyName: string,
+  restoName: string | undefined
+) {
+  const kwh = Math.abs(gap)
+  const one = plural.select(kwh) === "one"
+  const reference = `No coincide con la lectura actual de ${last.label} (${last.current})`
+  if (gap < 0) {
+    return `${reference}: ${one ? "se cobraría" : "se cobrarían"} ${kwh} kWh dos veces.`
+  }
+  const payer = restoName
+    ? `; ${one ? "lo pagaría" : "los pagaría"} ${restoName}`
+    : ""
+  return `${reference}: ${one ? "quedaría" : "quedarían"} ${kwh} kWh sin cobrar a ${familyName}${payer}.`
+}
 
 export function ElectricityForm({
   action,
   serviceId,
   families,
   initial,
+  previousReadings = {},
+  prefilledFrom = [],
+  checkContinuity = false,
 }: {
   action: (
     prev: ElectricityState,
@@ -53,6 +87,12 @@ export function ElectricityForm({
   serviceId: number
   families: FamilyRow[]
   initial: ElectricityInitial
+  /** familyId -> lectura actual del último mes con lectura de esa familia. */
+  previousReadings?: Record<number, PreviousReading>
+  /** Meses de los que se precargó la lectura anterior. */
+  prefilledFrom?: string[]
+  /** Avisar si la lectura anterior no cuadra con el mes previo (períodos abiertos). */
+  checkContinuity?: boolean
 }) {
   const [state, formAction, pending] = useActionState(action, undefined)
 
@@ -145,6 +185,13 @@ export function ElectricityForm({
         </div>
       </div>
 
+      {prefilledFrom.length > 0 ? (
+        <p className="-mb-3 text-xs text-muted-foreground">
+          La lectura anterior se tomó de la lectura actual de{" "}
+          {listFormat.format(prefilledFrom)}.
+        </p>
+      ) : null}
+
       <div className="overflow-hidden rounded-xl border">
         <Table>
           <TableHeader>
@@ -161,43 +208,84 @@ export function ElectricityForm({
             {submetered.map((fam) => {
               const r = readings[fam.id] ?? { previous: "", current: "" }
               const share = shareById.get(fam.id)
+              const last = previousReadings[fam.id]
+              const typed = r.previous.trim() === "" ? null : Number(r.previous)
+              const gap =
+                checkContinuity &&
+                last &&
+                typed !== null &&
+                Number.isFinite(typed)
+                  ? typed - last.current
+                  : 0
               return (
-                <TableRow key={fam.id}>
-                  <TableCell className="font-medium">{fam.name}</TableCell>
-                  <TableCell>
-                    <Input
-                      name={`prev_${fam.id}`}
-                      type="number"
-                      min="0"
-                      value={r.previous}
-                      onChange={(e) =>
-                        setReading(fam.id, "previous", e.target.value)
-                      }
-                      className="h-9"
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Input
-                      name={`curr_${fam.id}`}
-                      type="number"
-                      min="0"
-                      value={r.current}
-                      onChange={(e) =>
-                        setReading(fam.id, "current", e.target.value)
-                      }
-                      className="h-9"
-                    />
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {share?.kwh ?? 0}
-                  </TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums">
-                    {share ? (share.percentage * 100).toFixed(1) : "0.0"}%
-                  </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
-                    {soles.format(share?.amount ?? 0)}
-                  </TableCell>
-                </TableRow>
+                <Fragment key={fam.id}>
+                  <TableRow className={cn(gap !== 0 && "border-b-0")}>
+                    <TableCell className="font-medium">{fam.name}</TableCell>
+                    <TableCell>
+                      <Input
+                        name={`prev_${fam.id}`}
+                        type="number"
+                        min="0"
+                        value={r.previous}
+                        onChange={(e) =>
+                          setReading(fam.id, "previous", e.target.value)
+                        }
+                        className="h-9"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        name={`curr_${fam.id}`}
+                        type="number"
+                        min="0"
+                        value={r.current}
+                        onChange={(e) =>
+                          setReading(fam.id, "current", e.target.value)
+                        }
+                        className="h-9"
+                      />
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {share?.kwh ?? 0}
+                    </TableCell>
+                    <TableCell className="text-right text-muted-foreground tabular-nums">
+                      {share ? (share.percentage * 100).toFixed(1) : "0.0"}%
+                    </TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">
+                      {soles.format(share?.amount ?? 0)}
+                    </TableCell>
+                  </TableRow>
+                  {gap !== 0 && last ? (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={6} className="pt-0">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-amber-500/10 px-3 py-2 text-sm whitespace-normal text-amber-900 dark:text-amber-200">
+                          <span className="min-w-0 flex-1">
+                            {continuityWarning(
+                              gap,
+                              last,
+                              fam.name,
+                              resto?.name
+                            )}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            onClick={() =>
+                              setReading(
+                                fam.id,
+                                "previous",
+                                String(last.current)
+                              )
+                            }
+                          >
+                            Usar {last.current}
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
+                </Fragment>
               )
             })}
 

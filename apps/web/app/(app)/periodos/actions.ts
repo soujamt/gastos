@@ -13,9 +13,14 @@ import {
   ServiceType,
 } from "@/lib/generated/prisma/enums"
 import { monthLabels } from "@/lib/labels"
+import { nextPeriodOf, previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
 import { computeShares, restoKwh, splitEqually } from "@/lib/prorrateo"
-import { recomputeAllStatements, recomputeStatement } from "@/lib/statements"
+import {
+  carryBalances,
+  recomputeAllStatements,
+  recomputeStatement,
+} from "@/lib/statements"
 
 export type FormState = { error?: string } | undefined
 export type ElectricityState = { error?: string; ok?: boolean } | undefined
@@ -42,6 +47,21 @@ function labelFor(year: number, month: number) {
   return `${monthLabels[month - 1]} ${year}`
 }
 
+const soles = new Intl.NumberFormat("es-PE", {
+  style: "currency",
+  currency: "PEN",
+})
+const listFormat = new Intl.ListFormat("es", {
+  style: "long",
+  type: "conjunction",
+})
+
+/**
+ * Abre un mes con lo que se repite del anterior: copia los cargos de servicios
+ * no medidos (agua, internet), lleva el saldo de cada familia como deuda
+ * anterior y deja al período listo para cargar el recibo y las lecturas, cuya
+ * lectura anterior se precarga en el formulario.
+ */
 export async function createPeriod(
   _prev: FormState,
   formData: FormData
@@ -52,18 +72,76 @@ export async function createPeriod(
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
   }
   const { year, month, days, status } = parsed.data
+  const label = labelFor(year, month)
 
   const exists = await prisma.period.findUnique({
     where: { year_month: { year, month } },
   })
   if (exists) return { error: "Ya existe ese período" }
 
-  await prisma.period.create({
-    data: { year, month, days, status, label: labelFor(year, month) },
+  const previous = await previousPeriodOf(year, month)
+
+  // El período y sus cargos copiados se crean juntos: o todo o nada.
+  const { period, copiedServices } = await prisma.$transaction(async (tx) => {
+    const period = await tx.period.create({
+      data: { year, month, days, status, label },
+    })
+    if (!previous) return { period, copiedServices: [] as string[] }
+
+    const recurring = await tx.charge.findMany({
+      where: {
+        periodId: previous.id,
+        family: { active: true },
+        service: { active: true, type: { not: ServiceType.METERED } },
+      },
+      select: {
+        familyId: true,
+        serviceId: true,
+        amount: true,
+        service: { select: { name: true } },
+      },
+    })
+    if (recurring.length > 0) {
+      await tx.charge.createMany({
+        data: recurring.map((c) => ({
+          periodId: period.id,
+          familyId: c.familyId,
+          serviceId: c.serviceId,
+          amount: c.amount,
+          status: ChargeStatus.PENDING,
+        })),
+      })
+    }
+    return {
+      period,
+      copiedServices: [...new Set(recurring.map((c) => c.service.name))].sort(
+        (a, b) => a.localeCompare(b)
+      ),
+    }
   })
-  await flash("success", "Período creado", labelFor(year, month))
+
+  let description: string | undefined
+  if (previous) {
+    const [pending, previousReadings] = await Promise.all([
+      carryBalances(previous.id, period.id),
+      prisma.reading.count({ where: { periodId: previous.id } }),
+    ])
+    await recomputeAllStatements(period.id)
+
+    const carried = [
+      ...(previousReadings > 0 ? ["las lecturas"] : []),
+      ...(pending > 0 ? [`${soles.format(pending)} de saldo pendiente`] : []),
+      ...(copiedServices.length > 0 ? [listFormat.format(copiedServices)] : []),
+    ]
+    if (carried.length > 0) {
+      description = `Se trajeron de ${previous.label}: ${listFormat.format(carried)}.`
+    }
+  }
+
+  await flash("success", `${label} creado`, description)
   revalidatePath("/periodos")
-  redirect("/periodos")
+  revalidatePath("/")
+  redirect(`/periodos/${period.id}`)
 }
 
 export async function updatePeriod(
@@ -484,15 +562,7 @@ export async function carryForwardDebt(periodId: number) {
   const period = await prisma.period.findUnique({ where: { id: periodId } })
   if (!period) return
 
-  const next = await prisma.period.findFirst({
-    where: {
-      OR: [
-        { year: { gt: period.year } },
-        { year: period.year, month: { gt: period.month } },
-      ],
-    },
-    orderBy: [{ year: "asc" }, { month: "asc" }],
-  })
+  const next = await nextPeriodOf(period.year, period.month)
   if (!next) {
     await flash(
       "error",
@@ -502,21 +572,7 @@ export async function carryForwardDebt(periodId: number) {
     return
   }
 
-  const statements = await prisma.statement.findMany({ where: { periodId } })
-  for (const st of statements) {
-    await prisma.statement.upsert({
-      where: {
-        periodId_familyId: { periodId: next.id, familyId: st.familyId },
-      },
-      update: { carriedDebt: Number(st.balance) },
-      create: {
-        periodId: next.id,
-        familyId: st.familyId,
-        carriedDebt: Number(st.balance),
-      },
-    })
-    await recomputeStatement(next.id, st.familyId)
-  }
+  await carryBalances(periodId, next.id)
   await flash(
     "success",
     `Saldo arrastrado a ${next.label}`,
@@ -525,4 +581,31 @@ export async function carryForwardDebt(periodId: number) {
 
   revalidatePath(`/periodos/${next.id}`)
   revalidatePath("/periodos")
+}
+
+// Trae a este período el saldo de cada familia del anterior, como deuda.
+export async function pullPreviousBalances(periodId: number) {
+  await requireAdmin()
+  const period = await prisma.period.findUnique({ where: { id: periodId } })
+  if (!period) return
+
+  const previous = await previousPeriodOf(period.year, period.month)
+  if (!previous) {
+    await flash(
+      "error",
+      "No hay un período anterior",
+      `${period.label} es el primer período: su deuda anterior se escribe a mano.`
+    )
+    return
+  }
+
+  await carryBalances(previous.id, periodId)
+  await flash(
+    "success",
+    "Deuda anterior actualizada",
+    `Cada familia arrastra su saldo de ${previous.label}.`
+  )
+
+  revalidatePath(`/periodos/${periodId}`)
+  revalidatePath("/")
 }

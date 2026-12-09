@@ -29,6 +29,7 @@ import {
 } from "@workspace/ui/components/table"
 import { ChargeStatus, ServiceType } from "@/lib/generated/prisma/enums"
 import { chargeStatusLabels, paymentMethodLabels } from "@/lib/labels"
+import { previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
 import { roundToStep } from "@/lib/statements"
 import { requireAdminPage } from "@/lib/viewer"
@@ -41,6 +42,7 @@ import {
   addPayment,
   carryForwardDebt,
   deletePayment,
+  pullPreviousBalances,
   saveElectricity,
   saveOtherCharges,
   togglePeriodStatus,
@@ -159,6 +161,79 @@ export default async function PeriodoWorkspacePage({
     }
   }
 
+  const isOpen = period.status === "OPEN"
+  const previous = await previousPeriodOf(period.year, period.month)
+  const [earlierReadings, previousStatements] = await Promise.all([
+    service
+      ? prisma.reading.findMany({
+          where: {
+            serviceId: service.id,
+            period: {
+              OR: [
+                { year: { lt: period.year } },
+                { year: period.year, month: { lt: period.month } },
+              ],
+            },
+          },
+          select: {
+            familyId: true,
+            current: true,
+            period: { select: { year: true, month: true, label: true } },
+          },
+        })
+      : [],
+    previous
+      ? prisma.statement.findMany({
+          where: { periodId: previous.id },
+          select: { familyId: true, balance: true },
+        })
+      : [],
+  ])
+
+  // La lectura anterior de un mes es la lectura actual del último mes con
+  // lectura de esa familia. Se usa para precargarla y para avisar si no cuadra.
+  const previousReadings: Record<number, { label: string; current: number }> =
+    {}
+  const previousIndex: Record<number, number> = {}
+  for (const r of earlierReadings) {
+    const index = r.period.year * 12 + r.period.month
+    if (index > (previousIndex[r.familyId] ?? -1)) {
+      previousIndex[r.familyId] = index
+      previousReadings[r.familyId] = {
+        label: r.period.label,
+        current: r.current,
+      }
+    }
+  }
+  const prefilledFrom = new Set<string>()
+  for (const fam of families) {
+    const last = previousReadings[fam.id]
+    if (fam.hasSubmeter && !readingsInitial[fam.id] && last) {
+      readingsInitial[fam.id] = { previous: String(last.current), current: "" }
+      prefilledFrom.add(last.label)
+    }
+  }
+
+  // Deuda anterior que ya no coincide con el saldo del mes previo (un pago
+  // tardío o una edición a mano). Solo se avisa en períodos abiertos.
+  const previousBalance = new Map(
+    previousStatements.map((s) => [s.familyId, Number(s.balance)])
+  )
+  const carriedByFamily = new Map(
+    statements.map((s) => [s.familyId, Number(s.carriedDebt)])
+  )
+  const debtMismatches =
+    isOpen && previous
+      ? families
+          .map((fam) => ({
+            id: fam.id,
+            name: fam.name,
+            carried: carriedByFamily.get(fam.id) ?? 0,
+            expected: previousBalance.get(fam.id) ?? 0,
+          }))
+          .filter((m) => Math.abs(m.carried - m.expected) > 0.005)
+      : []
+
   const initial: ElectricityInitial = {
     totalAmount: bill ? bill.totalAmount.toString() : "",
     totalMeterKwh: bill?.totalKwh != null ? String(bill.totalKwh) : "",
@@ -181,8 +256,6 @@ export default async function PeriodoWorkspacePage({
     },
     { porCobrar: 0, pagado: 0, pendiente: 0 }
   )
-
-  const isOpen = period.status === "OPEN"
 
   return (
     <div className="flex flex-col gap-7">
@@ -292,6 +365,9 @@ export default async function PeriodoWorkspacePage({
             serviceId={service.id}
             families={families}
             initial={initial}
+            previousReadings={previousReadings}
+            prefilledFrom={[...prefilledFrom]}
+            checkContinuity={isOpen}
           />
         </div>
       )}
@@ -299,6 +375,29 @@ export default async function PeriodoWorkspacePage({
       {families.length > 0 ? (
         <div className="flex flex-col gap-3">
           <h2 className="text-sm font-medium">Otros cargos y deuda anterior</h2>
+          {debtMismatches.length > 0 && previous ? (
+            <div className="flex flex-col gap-3 rounded-xl bg-amber-500/10 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:text-amber-200">
+              <div>
+                <p className="font-medium">
+                  La deuda anterior no coincide con los saldos de{" "}
+                  {previous.label}
+                </p>
+                <ul className="mt-1 flex flex-col gap-0.5 opacity-85">
+                  {debtMismatches.map((m) => (
+                    <li key={m.id}>
+                      {m.name}: deuda anterior {soles.format(m.carried)}, saldo
+                      de {previous.label} {soles.format(m.expected)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <form action={pullPreviousBalances.bind(null, periodId)}>
+                <Button type="submit" variant="outline" size="sm">
+                  Actualizar con los saldos de {previous.label}
+                </Button>
+              </form>
+            </div>
+          ) : null}
           {otherServices.length === 0 ? (
             <div className="rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
               No hay servicios de monto fijo. Crea uno (por ejemplo, Agua) en{" "}
@@ -309,6 +408,11 @@ export default async function PeriodoWorkspacePage({
             </div>
           ) : (
             <OtherChargesForm
+              // El formulario guarda lo escrito en su propio estado. Si la
+              // deuda o los cargos cambian en el servidor (al actualizar la
+              // deuda anterior), se rehace con los valores nuevos; si no,
+              // "Guardar" volvería a escribir los viejos.
+              key={JSON.stringify(otherInitial)}
               action={saveOtherCharges.bind(null, periodId)}
               families={families}
               services={otherServices}
