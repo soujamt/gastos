@@ -16,6 +16,7 @@ import {
 import { splitEqually } from "@/lib/prorrateo"
 
 import type { OtherChargesState, saveOtherCharges } from "../actions"
+import { campoTabla, etiquetaCampo, filaTarjeta } from "./tarjetas-movil"
 
 type FamilyRow = { id: number; name: string }
 type ServiceRow = { id: number; name: string; type: string }
@@ -167,9 +168,10 @@ export function OtherChargesForm({
         </div>
       ) : null}
 
+      {/* Debajo de sm cada familia es una tarjeta (ver tarjetas-movil.ts). */}
       <div className="overflow-hidden rounded-xl border">
-        <Table>
-          <TableHeader>
+        <Table className="max-sm:block">
+          <TableHeader className="max-sm:hidden">
             <TableRow>
               <TableHead>Familia</TableHead>
               <TableHead className="w-36">Deuda anterior</TableHead>
@@ -185,12 +187,19 @@ export function OtherChargesForm({
               ))}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className="max-sm:block">
             {families.map((fam) => (
-              <TableRow key={fam.id}>
-                <TableCell className="font-medium">{fam.name}</TableCell>
-                <TableCell>
+              <TableRow key={fam.id} className={filaTarjeta}>
+                <TableCell className="font-medium max-sm:col-span-2 max-sm:p-0">
+                  {fam.name}
+                </TableCell>
+                <TableCell className="max-sm:p-0">
+                  <label htmlFor={`debt_${fam.id}`} className={etiquetaCampo}>
+                    Deuda anterior
+                    <span className="sr-only"> de {fam.name}</span>
+                  </label>
                   <Input
+                    id={`debt_${fam.id}`}
                     name={`debt_${fam.id}`}
                     type="number"
                     step="0.01"
@@ -202,18 +211,27 @@ export function OtherChargesForm({
                         [fam.id]: e.target.value,
                       }))
                     }
-                    className="h-9"
+                    className={campoTabla}
                   />
                 </TableCell>
                 {perFamily.map((s) => {
                   const key = `${s.id}_${fam.id}`
                   return (
-                    <TableCell key={s.id}>
+                    <TableCell key={s.id} className="max-sm:p-0">
+                      <label
+                        htmlFor={`charge_${key}`}
+                        className={etiquetaCampo}
+                      >
+                        {s.name} (S/)
+                        <span className="sr-only"> de {fam.name}</span>
+                      </label>
                       <Input
+                        id={`charge_${key}`}
                         name={`charge_${key}`}
                         type="number"
                         step="0.01"
                         min="0"
+                        inputMode="decimal"
                         placeholder="0.00"
                         value={charges[key] ?? ""}
                         onChange={(e) =>
@@ -222,7 +240,7 @@ export function OtherChargesForm({
                             [key]: e.target.value,
                           }))
                         }
-                        className="h-9"
+                        className={campoTabla}
                       />
                     </TableCell>
                   )
@@ -230,8 +248,9 @@ export function OtherChargesForm({
                 {equal.map((s) => (
                   <TableCell
                     key={s.id}
-                    className="text-right font-medium tabular-nums"
+                    className="text-right font-medium tabular-nums max-sm:p-0 max-sm:text-left"
                   >
+                    <span className={etiquetaCampo}>{s.name}</span>
                     {soles.format(equalShares.get(`${s.id}_${fam.id}`) ?? 0)}
                   </TableCell>
                 ))}
