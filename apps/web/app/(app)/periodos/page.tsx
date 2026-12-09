@@ -1,5 +1,8 @@
 import Link from "next/link"
-import { RiCalendar2Line, RiPulseLine } from "@remixicon/react"
+import {
+  IconoActividad,
+  IconoCalendario,
+} from "@workspace/ui/components/iconos"
 
 import { EmptyState } from "@workspace/ui/components/empty-state"
 import { StatusDot } from "@workspace/ui/components/status-dot"
@@ -61,7 +64,7 @@ export default async function PeriodosPage() {
 
       {periods.length === 0 ? (
         <EmptyState
-          icon={RiCalendar2Line}
+          icon={IconoCalendario}
           title="Abre tu primer período"
           description="Cada período reúne recibos, lecturas, cargos y pagos de un mes."
         />
@@ -69,11 +72,11 @@ export default async function PeriodosPage() {
         <DataPanel
           meta={[
             {
-              icon: RiCalendar2Line,
+              icon: IconoCalendario,
               label: `${periods.length} ${periods.length === 1 ? "período" : "períodos"}`,
             },
             {
-              icon: RiPulseLine,
+              icon: IconoActividad,
               label: `${openCount} ${openCount === 1 ? "abierto" : "abiertos"}`,
             },
           ]}

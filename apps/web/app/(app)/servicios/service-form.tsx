@@ -6,9 +6,10 @@ import Link from "next/link"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { DialogClose } from "@workspace/ui/components/dialog"
-import { Input } from "@workspace/ui/components/input"
-import { Label } from "@workspace/ui/components/label"
-import { Select } from "@workspace/ui/components/select"
+import {
+  FloatingInput,
+  FloatingSelect,
+} from "@workspace/ui/components/floating-field"
 import { ServiceType } from "@/lib/generated/prisma/enums"
 import { serviceTypeLabels } from "@/lib/labels"
 
@@ -36,43 +37,37 @@ export function ServiceForm({
 
   const form = (
     <form action={formAction} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="name">Nombre del servicio</Label>
-        <Input
-          id="name"
-          name="name"
-          defaultValue={initial?.name}
-          placeholder="Ej. Energía eléctrica"
-          autoFocus={modal}
-          required
-        />
-      </div>
+      <FloatingInput
+        id="name"
+        name="name"
+        label="Nombre del servicio"
+        hint="Ej. Energía eléctrica"
+        defaultValue={initial?.name}
+        autoFocus={modal}
+        required
+      />
 
       <div className="grid gap-4 sm:grid-cols-[1.5fr_1fr]">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="type">Forma de reparto</Label>
-          <Select
-            id="type"
-            name="type"
-            defaultValue={initial?.type ?? ServiceType.FIXED}
-          >
-            {Object.values(ServiceType).map((type) => (
-              <option key={type} value={type}>
-                {serviceTypeLabels[type]}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <FloatingSelect
+          id="type"
+          name="type"
+          label="Forma de reparto"
+          defaultValue={initial?.type ?? ServiceType.FIXED}
+        >
+          {Object.values(ServiceType).map((type) => (
+            <option key={type} value={type}>
+              {serviceTypeLabels[type]}
+            </option>
+          ))}
+        </FloatingSelect>
 
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="unit">Unidad</Label>
-          <Input
-            id="unit"
-            name="unit"
-            defaultValue={initial?.unit ?? ""}
-            placeholder="kWh, m³…"
-          />
-        </div>
+        <FloatingInput
+          id="unit"
+          name="unit"
+          label="Unidad"
+          hint="kWh, m³…"
+          defaultValue={initial?.unit ?? ""}
+        />
       </div>
       <p className="-mt-2 text-xs leading-5 text-muted-foreground">
         La forma de reparto determina cómo se calcula el cargo de cada familia.

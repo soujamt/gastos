@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation"
 import {
-  RiBarChartGroupedLine,
-  RiCheckboxCircleLine,
-  RiLock2Line,
-} from "@remixicon/react"
+  IconoCandado,
+  IconoCheckCirculo,
+  IconoReportes,
+} from "@workspace/ui/components/iconos"
 
 import { auth } from "@/auth"
 import { BrandLogo } from "@/components/brand-logo"
@@ -46,14 +46,14 @@ export default async function LoginPage() {
           </p>
           <div className="mt-10 grid animate-enter grid-cols-2 gap-4 [animation-delay:200ms]">
             <div className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
-              <RiBarChartGroupedLine className="size-5 text-sidebar-primary" />
+              <IconoReportes className="size-5 text-sidebar-primary" />
               <p className="mt-3 text-sm font-medium">Cálculos confiables</p>
               <p className="mt-1 text-xs leading-5 text-sidebar-foreground/45">
                 Prorrateos y saldos siempre visibles.
               </p>
             </div>
             <div className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
-              <RiCheckboxCircleLine className="size-5 text-sidebar-primary" />
+              <IconoCheckCirculo className="size-5 text-sidebar-primary" />
               <p className="mt-3 text-sm font-medium">Control mensual</p>
               <p className="mt-1 text-xs leading-5 text-sidebar-foreground/45">
                 Del recibo al pago, sin perder contexto.
@@ -63,7 +63,7 @@ export default async function LoginPage() {
         </div>
 
         <div className="relative flex items-center gap-2 text-xs text-sidebar-foreground/35">
-          <RiLock2Line className="size-4" />
+          <IconoCandado className="size-4" />
           Acceso privado y protegido
         </div>
       </section>

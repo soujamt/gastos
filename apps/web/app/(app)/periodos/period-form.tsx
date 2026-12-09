@@ -6,9 +6,10 @@ import Link from "next/link"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { DialogClose } from "@workspace/ui/components/dialog"
-import { Input } from "@workspace/ui/components/input"
-import { Label } from "@workspace/ui/components/label"
-import { Select } from "@workspace/ui/components/select"
+import {
+  FloatingInput,
+  FloatingSelect,
+} from "@workspace/ui/components/floating-field"
 import { PeriodStatus } from "@/lib/generated/prisma/enums"
 import { monthLabels, periodStatusLabels } from "@/lib/labels"
 import type { CarryOverPreview } from "@/lib/periods"
@@ -51,61 +52,53 @@ export function PeriodForm({
   const form = (
     <form action={formAction} className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-4">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="month">Mes</Label>
-          <Select
-            id="month"
-            name="month"
-            defaultValue={initial?.month ?? now.getMonth() + 1}
-            autoFocus={modal}
-          >
-            {monthLabels.map((label, index) => (
-              <option key={label} value={index + 1}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="year">Año</Label>
-          <Input
-            id="year"
-            name="year"
-            type="number"
-            min={2000}
-            max={2100}
-            defaultValue={initial?.year ?? now.getFullYear()}
-            required
-          />
-        </div>
+        <FloatingSelect
+          id="month"
+          name="month"
+          label="Mes"
+          defaultValue={initial?.month ?? now.getMonth() + 1}
+          autoFocus={modal}
+        >
+          {monthLabels.map((label, index) => (
+            <option key={label} value={index + 1}>
+              {label}
+            </option>
+          ))}
+        </FloatingSelect>
+        <FloatingInput
+          id="year"
+          name="year"
+          type="number"
+          label="Año"
+          min={2000}
+          max={2100}
+          defaultValue={initial?.year ?? now.getFullYear()}
+          required
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="days">Días facturados</Label>
-          <Input
-            id="days"
-            name="days"
-            type="number"
-            min={1}
-            max={31}
-            defaultValue={initial?.days ?? 30}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="status">Estado inicial</Label>
-          <Select
-            id="status"
-            name="status"
-            defaultValue={initial?.status ?? PeriodStatus.OPEN}
-          >
-            {Object.values(PeriodStatus).map((status) => (
-              <option key={status} value={status}>
-                {periodStatusLabels[status]}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <FloatingInput
+          id="days"
+          name="days"
+          type="number"
+          label="Días facturados"
+          min={1}
+          max={31}
+          defaultValue={initial?.days ?? 30}
+        />
+        <FloatingSelect
+          id="status"
+          name="status"
+          label="Estado inicial"
+          defaultValue={initial?.status ?? PeriodStatus.OPEN}
+        >
+          {Object.values(PeriodStatus).map((status) => (
+            <option key={status} value={status}>
+              {periodStatusLabels[status]}
+            </option>
+          ))}
+        </FloatingSelect>
       </div>
 
       {carryOver ? (

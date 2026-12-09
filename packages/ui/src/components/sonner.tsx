@@ -1,7 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { RiCheckboxCircleFill, RiErrorWarningFill } from "@remixicon/react"
+import {
+  IconoCheckCirculo,
+  IconoError,
+} from "@workspace/ui/components/iconos"
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, toast, type ToasterProps } from "sonner"
 
@@ -19,9 +22,9 @@ function Toaster(props: ToasterProps) {
       containerAriaLabel="Avisos"
       icons={{
         success: (
-          <RiCheckboxCircleFill className="size-[18px] text-emerald-600 dark:text-emerald-400" />
+          <IconoCheckCirculo className="size-[18px] text-emerald-600 dark:text-emerald-400" />
         ),
-        error: <RiErrorWarningFill className="size-[18px] text-destructive" />,
+        error: <IconoError className="size-[18px] text-destructive" />,
       }}
       toastOptions={{
         closeButtonAriaLabel: "Cerrar aviso",

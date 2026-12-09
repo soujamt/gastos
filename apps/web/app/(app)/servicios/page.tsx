@@ -1,4 +1,7 @@
-import { RiFlashlightLine, RiPulseLine } from "@remixicon/react"
+import {
+  IconoActividad,
+  IconoServicios,
+} from "@workspace/ui/components/iconos"
 
 import { Badge } from "@workspace/ui/components/badge"
 import { EmptyState } from "@workspace/ui/components/empty-state"
@@ -51,7 +54,7 @@ export default async function ServiciosPage() {
 
       {services.length === 0 ? (
         <EmptyState
-          icon={RiFlashlightLine}
+          icon={IconoServicios}
           title="Agrega tu primer servicio"
           description="Define si se repartirá por consumo, en partes iguales o con un monto fijo."
         />
@@ -59,10 +62,10 @@ export default async function ServiciosPage() {
         <DataPanel
           meta={[
             {
-              icon: RiFlashlightLine,
+              icon: IconoServicios,
               label: `${services.length} ${services.length === 1 ? "servicio" : "servicios"}`,
             },
-            { icon: RiPulseLine, label: `${activeCount} activos` },
+            { icon: IconoActividad, label: `${activeCount} activos` },
           ]}
         >
           <Table>

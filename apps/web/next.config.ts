@@ -54,6 +54,16 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }]
   },
+  async redirects() {
+    // Configuración pasó a llamarse Apariencia.
+    return [
+      {
+        source: "/configuracion",
+        destination: "/apariencia",
+        permanent: false,
+      },
+    ]
+  },
 }
 
 export default nextConfig

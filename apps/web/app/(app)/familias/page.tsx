@@ -1,4 +1,7 @@
-import { RiGroupLine, RiPulseLine } from "@remixicon/react"
+import {
+  IconoActividad,
+  IconoFamilias,
+} from "@workspace/ui/components/iconos"
 
 import { Badge } from "@workspace/ui/components/badge"
 import { EmptyState } from "@workspace/ui/components/empty-state"
@@ -52,7 +55,7 @@ export default async function FamiliasPage() {
 
       {families.length === 0 ? (
         <EmptyState
-          icon={RiGroupLine}
+          icon={IconoFamilias}
           title="Crea tu primera familia"
           description="Las familias son la base para repartir consumos, cargos y registrar pagos."
         />
@@ -60,10 +63,10 @@ export default async function FamiliasPage() {
         <DataPanel
           meta={[
             {
-              icon: RiGroupLine,
+              icon: IconoFamilias,
               label: `${families.length} ${families.length === 1 ? "familia" : "familias"}`,
             },
-            { icon: RiPulseLine, label: `${activeCount} activas` },
+            { icon: IconoActividad, label: `${activeCount} activas` },
           ]}
         >
           <Table>

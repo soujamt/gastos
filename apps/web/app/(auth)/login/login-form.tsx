@@ -1,11 +1,16 @@
 "use client"
 
 import { useActionState } from "react"
-import { RiArrowRightLine } from "@remixicon/react"
-
 import { Button } from "@workspace/ui/components/button"
-import { Input } from "@workspace/ui/components/input"
-import { Label } from "@workspace/ui/components/label"
+import {
+  FloatingInput,
+  FloatingPasswordInput,
+} from "@workspace/ui/components/floating-field"
+import {
+  IconoCandado,
+  IconoCorreo,
+  IconoFlechaDerecha,
+} from "@workspace/ui/components/iconos"
 
 import { login } from "../actions"
 
@@ -27,28 +32,29 @@ export function LoginForm() {
       </div>
 
       <div className="mt-8 animate-enter rounded-2xl border border-transparent bg-card p-5 shadow-surface [animation-delay:100ms] sm:p-7">
-        <form action={formAction} className="flex flex-col gap-5">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="email">Correo electrónico</Label>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="nombre@ejemplo.com"
-              required
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="password">Contraseña</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </div>
+        <form action={formAction} className="flex flex-col gap-4">
+          <FloatingInput
+            id="email"
+            name="email"
+            type="email"
+            label="Correo electrónico"
+            icon={IconoCorreo}
+            hint="nombre@ejemplo.com"
+            autoComplete="username"
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            required
+          />
+          <FloatingPasswordInput
+            id="password"
+            name="password"
+            label="Contraseña"
+            icon={IconoCandado}
+            autoComplete="current-password"
+            required
+          />
           {error ? (
             <p
               className="rounded-xl bg-destructive/8 px-3.5 py-3 text-sm text-destructive"
@@ -64,7 +70,7 @@ export function LoginForm() {
             size="lg"
           >
             {pending ? "Ingresando…" : "Ingresar"}
-            {!pending ? <RiArrowRightLine /> : null}
+            {!pending ? <IconoFlechaDerecha /> : null}
           </Button>
         </form>
       </div>

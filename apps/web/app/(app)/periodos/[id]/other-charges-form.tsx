@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react"
 
 import { Button } from "@workspace/ui/components/button"
+import { FloatingInput } from "@workspace/ui/components/floating-field"
 import { Input } from "@workspace/ui/components/input"
 import {
   Table,
@@ -97,7 +98,9 @@ export function OtherChargesForm({
       {equal.length > 0 ? (
         <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/[0.06] p-4">
           <div>
-            <p className="text-sm font-medium">Total a dividir en partes iguales</p>
+            <p className="text-sm font-medium">
+              Total a dividir en partes iguales
+            </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Ingresa el monto del recibo y se reparte entre las{" "}
               {families.length} familias, sin perder céntimos.
@@ -105,30 +108,24 @@ export function OtherChargesForm({
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {equal.map((s) => (
-              <div key={s.id} className="flex flex-col gap-1.5">
-                <label
-                  htmlFor={`equal_${s.id}`}
-                  className="text-xs text-muted-foreground"
-                >
-                  {s.name} · total (S/)
-                </label>
-                <Input
-                  id={`equal_${s.id}`}
-                  name={`equal_${s.id}`}
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  placeholder="0.00"
-                  value={equalTotals[s.id] ?? ""}
-                  onChange={(e) =>
-                    setEqualTotals((prev) => ({
-                      ...prev,
-                      [s.id]: e.target.value,
-                    }))
-                  }
-                  className="h-9"
-                />
-              </div>
+              <FloatingInput
+                key={s.id}
+                id={`equal_${s.id}`}
+                name={`equal_${s.id}`}
+                type="number"
+                label={`${s.name} · total (S/)`}
+                hint="0.00"
+                step="0.01"
+                min="0"
+                inputMode="decimal"
+                value={equalTotals[s.id] ?? ""}
+                onChange={(e) =>
+                  setEqualTotals((prev) => ({
+                    ...prev,
+                    [s.id]: e.target.value,
+                  }))
+                }
+              />
             ))}
           </div>
         </div>
@@ -141,27 +138,21 @@ export function OtherChargesForm({
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {perFamily.map((s) => (
-              <div key={s.id} className="flex items-end gap-2">
-                <div className="flex flex-1 flex-col gap-1.5">
-                  <label
-                    htmlFor={`fill_${s.id}`}
-                    className="text-xs text-muted-foreground"
-                  >
-                    {s.name} (S/)
-                  </label>
-                  <Input
-                    id={`fill_${s.id}`}
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    value={fill[s.id] ?? ""}
-                    onChange={(e) =>
-                      setFill((prev) => ({ ...prev, [s.id]: e.target.value }))
-                    }
-                    className="h-9"
-                  />
-                </div>
+              <div key={s.id} className="flex items-center gap-2">
+                <FloatingInput
+                  id={`fill_${s.id}`}
+                  type="number"
+                  label={`${s.name} (S/)`}
+                  hint="0.00"
+                  step="0.01"
+                  min="0"
+                  inputMode="decimal"
+                  value={fill[s.id] ?? ""}
+                  onChange={(e) =>
+                    setFill((prev) => ({ ...prev, [s.id]: e.target.value }))
+                  }
+                  boxClassName="flex-1"
+                />
                 <Button
                   type="button"
                   variant="outline"
@@ -251,8 +242,8 @@ export function OtherChargesForm({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        La deuda anterior es lo que la familia arrastra de meses previos. Deja un
-        monto vacío o en 0 para no cobrar ese servicio en este período.
+        La deuda anterior es lo que la familia arrastra de meses previos. Deja
+        un monto vacío o en 0 para no cobrar ese servicio en este período.
         {equal.length > 0
           ? " Las columnas en partes iguales se calculan solas a partir del total."
           : ""}

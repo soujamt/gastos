@@ -4,6 +4,8 @@ import { Analytics } from "@vercel/analytics/next"
 
 import "@workspace/ui/globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
+import { leerColorSistema } from "@/lib/apariencia"
+import { estilosDe } from "@/lib/paletas"
 import { cn } from "@workspace/ui/lib/utils"
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
@@ -22,11 +24,13 @@ export const metadata: Metadata = {
     "Control claro y compartido de servicios, consumos y pagos familiares.",
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const colorSistema = await leerColorSistema()
+
   return (
     <html
       lang="es"
@@ -39,6 +43,12 @@ export default function RootLayout({
       )}
     >
       <body>
+        {/* El color del sistema elegido en Apariencia; la página lo reescribe
+            para previsualizar antes de guardar. Vacío con el predeterminado. */}
+        <style
+          id="estilos-apariencia"
+          dangerouslySetInnerHTML={{ __html: estilosDe(colorSistema) }}
+        />
         <ThemeProvider>{children}</ThemeProvider>
         <Analytics />
       </body>

@@ -6,9 +6,11 @@ import Link from "next/link"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { DialogClose } from "@workspace/ui/components/dialog"
-import { Input } from "@workspace/ui/components/input"
-import { Label } from "@workspace/ui/components/label"
-import { Select } from "@workspace/ui/components/select"
+import {
+  FloatingInput,
+  FloatingPasswordInput,
+  FloatingSelect,
+} from "@workspace/ui/components/floating-field"
 import { Role } from "@/lib/generated/prisma/enums"
 import { roleLabels } from "@/lib/labels"
 
@@ -42,86 +44,71 @@ export function UserForm({
   const form = (
     <form action={formAction} className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="name">Nombre</Label>
-          <Input
-            id="name"
-            name="name"
-            defaultValue={initial?.name ?? ""}
-            placeholder="Ej. Ana Silva"
-            autoFocus={modal}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="email">Correo</Label>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            defaultValue={initial?.email}
-            placeholder="correo@ejemplo.com"
-            required
-          />
-        </div>
+        <FloatingInput
+          id="name"
+          name="name"
+          label="Nombre"
+          hint="Ej. Ana Silva"
+          defaultValue={initial?.name ?? ""}
+          autoFocus={modal}
+        />
+        <FloatingInput
+          id="email"
+          name="email"
+          type="email"
+          label="Correo"
+          hint="correo@ejemplo.com"
+          defaultValue={initial?.email}
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="role">Rol de acceso</Label>
-          <Select
-            id="role"
-            name="role"
-            defaultValue={initial?.role ?? Role.FAMILY}
-          >
-            {Object.values(Role).map((role) => (
-              <option key={role} value={role}>
-                {roleLabels[role]}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="familyId">Familia vinculada</Label>
-          <Select
-            id="familyId"
-            name="familyId"
-            defaultValue={initial?.familyId ?? ""}
-          >
-            <option value="">Ninguna</option>
-            {families.map((family) => (
-              <option key={family.id} value={family.id}>
-                {family.name}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <FloatingSelect
+          id="role"
+          name="role"
+          label="Rol de acceso"
+          defaultValue={initial?.role ?? Role.FAMILY}
+        >
+          {Object.values(Role).map((role) => (
+            <option key={role} value={role}>
+              {roleLabels[role]}
+            </option>
+          ))}
+        </FloatingSelect>
+        <FloatingSelect
+          id="familyId"
+          name="familyId"
+          label="Familia vinculada"
+          placeholder="Ninguna"
+          defaultValue={initial?.familyId ?? ""}
+        >
+          <option value="">Ninguna</option>
+          {families.map((family) => (
+            <option key={family.id} value={family.id}>
+              {family.name}
+            </option>
+          ))}
+        </FloatingSelect>
       </div>
       <p className="-mt-2 text-xs leading-5 text-muted-foreground">
         La familia vinculada solo se utiliza para cuentas con rol “Familia”.
       </p>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="password">
-          {isEdit ? "Nueva contraseña" : "Contraseña temporal"}
-          {isEdit ? (
-            <span className="font-normal text-muted-foreground">
-              (opcional)
-            </span>
-          ) : null}
-        </Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          placeholder={
-            isEdit
-              ? "Déjala vacía para conservar la actual"
-              : "Mínimo 8 caracteres"
-          }
-          required={!isEdit}
-        />
-      </div>
+      <FloatingPasswordInput
+        id="password"
+        name="password"
+        label={isEdit ? "Nueva contraseña (opcional)" : "Contraseña temporal"}
+        hint={
+          isEdit
+            ? "Déjala vacía para conservar la actual"
+            : "Mínimo 8 caracteres"
+        }
+        autoComplete="new-password"
+        required={!isEdit}
+      />
 
       <label className="flex items-center gap-3 text-sm">
         <input

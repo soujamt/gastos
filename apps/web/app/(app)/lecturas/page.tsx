@@ -1,5 +1,7 @@
 import Link from "next/link"
-import { RiSpeedUpLine } from "@remixicon/react"
+import {
+  IconoLecturas,
+} from "@workspace/ui/components/iconos"
 
 import { Avatar } from "@workspace/ui/components/avatar"
 import { EmptyState } from "@workspace/ui/components/empty-state"
@@ -88,7 +90,7 @@ export default async function LecturasPage({
 
       {readings.length === 0 && !hasFilter ? (
         <EmptyState
-          icon={RiSpeedUpLine}
+          icon={IconoLecturas}
           title="Aún no hay lecturas"
           description="Las lecturas se registran al calcular el prorrateo de luz dentro de cada período."
         />
@@ -98,7 +100,7 @@ export default async function LecturasPage({
             <Stat
               label="Lecturas registradas"
               value={readings.length}
-              icon={RiSpeedUpLine}
+              icon={IconoLecturas}
               hint={hasFilter ? "En el período filtrado" : "En todo el histórico"}
             />
             <Stat
@@ -121,7 +123,7 @@ export default async function LecturasPage({
 
           {readings.length === 0 ? (
             <EmptyState
-              icon={RiSpeedUpLine}
+              icon={IconoLecturas}
               title="Sin lecturas en este período"
               description="Registra el prorrateo de luz del período para que aparezcan sus lecturas."
             />
@@ -129,7 +131,7 @@ export default async function LecturasPage({
             <DataPanel
               meta={[
                 {
-                  icon: RiSpeedUpLine,
+                  icon: IconoLecturas,
                   label: `${readings.length} ${readings.length === 1 ? "lectura" : "lecturas"}`,
                 },
               ]}

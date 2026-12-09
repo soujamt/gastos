@@ -1,6 +1,8 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { RiAddLine } from "@remixicon/react"
+import {
+  IconoAgregar,
+} from "@workspace/ui/components/iconos"
 
 import { buttonVariants } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
@@ -43,7 +45,7 @@ export function PageHeader({
               href={action.href}
               className={cn(buttonVariants({ size: "sm" }), "gap-1.5")}
             >
-              <RiAddLine className="size-4" />
+              <IconoAgregar className="size-4" />
               {action.label}
             </Link>
           ) : (

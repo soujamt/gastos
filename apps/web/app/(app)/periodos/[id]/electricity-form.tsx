@@ -3,8 +3,8 @@
 import { Fragment, useActionState, useState } from "react"
 
 import { Button } from "@workspace/ui/components/button"
+import { FloatingInput } from "@workspace/ui/components/floating-field"
 import { Input } from "@workspace/ui/components/input"
-import { Label } from "@workspace/ui/components/label"
 import {
   Table,
   TableBody,
@@ -150,39 +150,36 @@ export function ElectricityForm({
       <input type="hidden" name="serviceId" value={serviceId} />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="totalAmount">Recibo total (S/)</Label>
-          <Input
-            id="totalAmount"
-            name="totalAmount"
-            type="number"
-            step="0.01"
-            min="0"
-            required
-            value={totalAmount}
-            onChange={(e) => setTotalAmount(e.target.value)}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="totalMeterKwh">Consumo total medidor (kWh)</Label>
-          <Input
-            id="totalMeterKwh"
-            name="totalMeterKwh"
-            type="number"
-            min="0"
-            value={totalMeterKwh}
-            onChange={(e) => setTotalMeterKwh(e.target.value)}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="issueDate">Fecha del recibo</Label>
-          <Input
-            id="issueDate"
-            name="issueDate"
-            type="date"
-            defaultValue={initial.issueDate}
-          />
-        </div>
+        <FloatingInput
+          id="totalAmount"
+          name="totalAmount"
+          type="number"
+          label="Recibo total (S/)"
+          step="0.01"
+          min="0"
+          inputMode="decimal"
+          required
+          value={totalAmount}
+          onChange={(e) => setTotalAmount(e.target.value)}
+        />
+        <FloatingInput
+          id="totalMeterKwh"
+          name="totalMeterKwh"
+          type="number"
+          label="Consumo total medidor (kWh)"
+          min="0"
+          inputMode="numeric"
+          value={totalMeterKwh}
+          onChange={(e) => setTotalMeterKwh(e.target.value)}
+        />
+        <FloatingInput
+          id="issueDate"
+          name="issueDate"
+          type="date"
+          label="Fecha del recibo"
+          fixedLabel
+          defaultValue={initial.issueDate}
+        />
       </div>
 
       {prefilledFrom.length > 0 ? (

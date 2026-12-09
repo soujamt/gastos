@@ -6,8 +6,7 @@ import Link from "next/link"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { DialogClose } from "@workspace/ui/components/dialog"
-import { Input } from "@workspace/ui/components/input"
-import { Label } from "@workspace/ui/components/label"
+import { FloatingInput } from "@workspace/ui/components/floating-field"
 
 import type { FormState } from "./actions"
 
@@ -33,28 +32,26 @@ export function FamilyForm({
 
   const form = (
     <form action={formAction} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="name">Nombre de la familia</Label>
-        <Input
-          id="name"
-          name="name"
-          defaultValue={initial?.name}
-          placeholder="Ej. Familia Silva"
-          autoFocus={modal}
-          required
-        />
-      </div>
+      <FloatingInput
+        id="name"
+        name="name"
+        label="Nombre de la familia"
+        hint="Ej. Familia Silva"
+        defaultValue={initial?.name}
+        autoFocus={modal}
+        required
+      />
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="order">Orden de visualización</Label>
-        <Input
+      <div className="flex flex-col gap-1.5">
+        <FloatingInput
           id="order"
           name="order"
           type="number"
+          label="Orden de visualización"
           min={0}
           defaultValue={initial?.order ?? 0}
         />
-        <p className="text-xs leading-5 text-muted-foreground">
+        <p className="px-1 text-xs leading-5 text-muted-foreground">
           Los números más bajos aparecen primero en tablas y repartos.
         </p>
       </div>

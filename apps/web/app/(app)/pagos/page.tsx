@@ -1,5 +1,7 @@
 import Link from "next/link"
-import { RiMoneyDollarCircleLine } from "@remixicon/react"
+import {
+  IconoDinero,
+} from "@workspace/ui/components/iconos"
 
 import { Avatar, AvatarLabel } from "@workspace/ui/components/avatar"
 import { EmptyState } from "@workspace/ui/components/empty-state"
@@ -58,7 +60,7 @@ export default async function PagosPage() {
 
       {payments.length === 0 ? (
         <EmptyState
-          icon={RiMoneyDollarCircleLine}
+          icon={IconoDinero}
           title="Aún no hay pagos"
           description="Los abonos aparecerán aquí cuando los registres dentro de un período."
         />
@@ -66,7 +68,7 @@ export default async function PagosPage() {
         <DataPanel
           meta={[
             {
-              icon: RiMoneyDollarCircleLine,
+              icon: IconoDinero,
               label: `${payments.length} ${payments.length === 1 ? "movimiento" : "movimientos"}`,
             },
           ]}

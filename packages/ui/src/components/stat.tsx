@@ -1,5 +1,9 @@
 import * as React from "react"
-import { RiArrowDownLine, RiArrowRightLine, RiArrowUpLine } from "@remixicon/react"
+import {
+  IconoFlechaAbajo,
+  IconoFlechaArriba,
+  IconoFlechaDerecha,
+} from "@workspace/ui/components/iconos"
 
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -12,9 +16,9 @@ const toneStyles: Record<Tone, string> = {
 }
 
 const toneIcons = {
-  up: RiArrowUpLine,
-  down: RiArrowDownLine,
-  flat: RiArrowRightLine,
+  up: IconoFlechaArriba,
+  down: IconoFlechaAbajo,
+  flat: IconoFlechaDerecha,
 }
 
 export type StatDelta = {

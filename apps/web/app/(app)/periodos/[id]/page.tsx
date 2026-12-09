@@ -1,12 +1,12 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import {
-  RiBankCardLine,
-  RiCheckboxCircleLine,
-  RiFileTextLine,
-  RiFlashlightLine,
-  RiTimeLine,
-} from "@remixicon/react"
+  IconoCheckCirculo,
+  IconoEstadoCuenta,
+  IconoReloj,
+  IconoServicios,
+  IconoTarjeta,
+} from "@workspace/ui/components/iconos"
 
 import { Avatar } from "@workspace/ui/components/avatar"
 import { Badge } from "@workspace/ui/components/badge"
@@ -309,13 +309,13 @@ export default async function PeriodoWorkspacePage({
         <Stat
           label="Total a cobrar"
           value={soles.format(totals.porCobrar)}
-          icon={RiBankCardLine}
+          icon={IconoTarjeta}
           hint={`${statements.length} familias`}
         />
         <Stat
           label="Pagado"
           value={soles.format(totals.pagado)}
-          icon={RiCheckboxCircleLine}
+          icon={IconoCheckCirculo}
           delta={
             totals.porCobrar > 0
               ? {
@@ -329,13 +329,13 @@ export default async function PeriodoWorkspacePage({
         <Stat
           label="Pendiente"
           value={soles.format(totals.pendiente)}
-          icon={RiTimeLine}
+          icon={IconoReloj}
           hint={totals.pendiente > 0 ? "Por conciliar" : "Todo conciliado"}
         />
         <Stat
           label="Total kWh"
           value={bill?.totalKwh ?? "—"}
-          icon={RiFlashlightLine}
+          icon={IconoServicios}
           hint={`Consumo de ${period.days} días`}
         />
       </div>
@@ -455,7 +455,7 @@ export default async function PeriodoWorkspacePage({
                           "text-muted-foreground"
                         )}
                       >
-                        <RiFileTextLine />
+                        <IconoEstadoCuenta />
                       </Link>
                     }
                   />
@@ -514,7 +514,7 @@ export default async function PeriodoWorkspacePage({
                             "text-muted-foreground"
                           )}
                         >
-                          <RiFileTextLine />
+                          <IconoEstadoCuenta />
                         </Link>
                       </TableCell>
                     </TableRow>
