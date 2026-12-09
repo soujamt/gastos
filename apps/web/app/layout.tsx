@@ -1,5 +1,5 @@
 import { Geist, Geist_Mono } from "next/font/google"
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { Analytics } from "@vercel/analytics/next"
 
 import "@workspace/ui/globals.css"
@@ -22,6 +22,17 @@ export const metadata: Metadata = {
   },
   description:
     "Control claro y compartido de servicios, consumos y pagos familiares.",
+  applicationName: "GastosFam",
+  // Instalada en el iPhone (Compartir → Agregar a inicio) se abre como app.
+  appleWebApp: { capable: true, title: "GastosFam", statusBarStyle: "default" },
+}
+
+// La barra del navegador (y la de estado, instalada) toma el fondo de la app.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f0f0f" },
+  ],
 }
 
 export default async function RootLayout({
