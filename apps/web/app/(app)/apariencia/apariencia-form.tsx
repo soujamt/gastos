@@ -24,6 +24,7 @@ import {
   esColorLibre,
   estilosDe,
   paletaDe,
+  type Ambiente,
   type Paleta,
 } from "@/lib/paletas"
 
@@ -68,9 +69,16 @@ const MODOS = [
 
 /**
  * La app en miniatura: el fondo con su luz, la barra lateral de vidrio
- * ahumado y una tarjeta de vidrio, en claro u oscuro.
+ * ahumado y una tarjeta de vidrio, en claro u oscuro. Un tema completo
+ * (Coral) pinta su propio fondo y su luz.
  */
-function MiniaturaModo({ oscuro }: { oscuro: boolean }) {
+function MiniaturaModo({
+  oscuro,
+  ambiente,
+}: {
+  oscuro: boolean
+  ambiente?: Ambiente
+}) {
   return (
     <span
       aria-hidden="true"
@@ -80,6 +88,14 @@ function MiniaturaModo({ oscuro }: { oscuro: boolean }) {
           ? "bg-[oklch(0.155_0.01_265)] bg-[radial-gradient(90%_110%_at_100%_0%,oklch(0.45_0.14_260/0.55),transparent)]"
           : "bg-[oklch(0.972_0.006_250)] bg-[radial-gradient(90%_110%_at_100%_0%,oklch(0.82_0.1_245/0.6),transparent)]"
       )}
+      style={
+        ambiente
+          ? {
+              backgroundColor: ambiente.fondo,
+              backgroundImage: `radial-gradient(90% 110% at 100% 0%, ${ambiente.luces[0]}, transparent)`,
+            }
+          : undefined
+      }
     >
       <span
         className={cn(
@@ -122,7 +138,7 @@ function MiniaturaModo({ oscuro }: { oscuro: boolean }) {
 /**
  * Una opción de un grupo de elección única: un radio nativo, oculto, y la
  * tarjeta como su etiqueta. Las flechas del teclado cambian de opción y el
- * lector de pantalla anuncia «1 de 13, marcado».
+ * lector de pantalla anuncia «1 de 14, marcado».
  */
 function Opcion({
   name,
@@ -163,7 +179,7 @@ function Opcion({
 }
 
 /** Claro u oscuro: de cada persona y se aplica al momento. */
-function ModoDeColor() {
+function ModoDeColor({ ambiente }: { ambiente?: Paleta["ambiente"] }) {
   const { resolvedTheme, setTheme } = useTheme()
   const actual = useMounted() ? resolvedTheme : undefined
 
@@ -195,7 +211,10 @@ function ModoDeColor() {
                   : "hover:border-foreground/20"
               )}
             >
-              <MiniaturaModo oscuro={valor === "dark"} />
+              <MiniaturaModo
+                oscuro={valor === "dark"}
+                ambiente={ambiente?.[valor === "dark" ? "oscuro" : "claro"]}
+              />
               <span className="flex items-center gap-2 px-0.5">
                 <IconoModo className="size-4 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
@@ -224,22 +243,34 @@ function ModoDeColor() {
   )
 }
 
+/**
+ * El círculo de una paleta. La elegida lleva la palomita adentro, en el color
+ * del texto de su botón: así se lee sobre cualquier color y no le quita ancho
+ * al nombre ni a su nota.
+ */
 function Muestra({
   paleta,
+  elegido,
   className,
 }: {
   paleta: Paleta
+  elegido?: boolean
   className?: string
 }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "block shrink-0 rounded-full ring-1 ring-black/10 ring-inset dark:ring-white/15",
+        "flex shrink-0 items-center justify-center rounded-full ring-1 ring-black/10 ring-inset dark:ring-white/15",
         className
       )}
-      style={{ background: paleta.claro.primario }}
-    />
+      style={{
+        background: paleta.muestra ?? paleta.claro.primario,
+        color: paleta.claro.texto,
+      }}
+    >
+      {elegido ? <IconoCheck className="size-3.5" /> : null}
+    </span>
   )
 }
 
@@ -378,7 +409,7 @@ export function AparienciaForm({
   return (
     <form action={formAction} className="flex flex-col">
       <div className="flex flex-col divide-y [&>*]:py-8 [&>*:first-child]:pt-0">
-        <ModoDeColor />
+        <ModoDeColor ambiente={paletaDe(borrador).ambiente} />
 
         {puedeEditar ? (
           <SeccionAjustes
@@ -387,85 +418,96 @@ export function AparienciaForm({
             titulo="Color del sistema"
             descripcion="Para todos: botones, indicadores, avisos y el ingreso. Al elegir uno lo ves aplicado aquí antes de guardar."
           >
-            <div
-              role="radiogroup"
-              aria-labelledby="apariencia-color-titulo"
-              className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
-            >
-              {PALETAS.map((paleta) => {
-                const elegido = borrador === paleta.valor
-                return (
-                  <Opcion
-                    key={paleta.valor}
-                    name="color"
-                    value={paleta.valor}
-                    checked={elegido}
-                    disabled={enviando}
-                    onSelect={() => setBorrador(paleta.valor)}
-                    className={cn(
-                      "flex items-center gap-2.5 px-3 py-2.5 transition-[border-color,background-color] duration-150",
-                      elegido
-                        ? cn(borde, "bg-primary/10")
-                        : enviando
-                          ? "opacity-60"
-                          : "hover:bg-muted/60"
-                    )}
-                  >
-                    <Muestra paleta={paleta} className="size-6" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">
-                        {paleta.nombre}
-                      </span>
-                      {paleta.valor === COLOR_PREDETERMINADO ? (
-                        <span className="block text-xs text-muted-foreground">
-                          Predeterminado
-                        </span>
-                      ) : null}
-                    </span>
-                    {elegido ? (
-                      <IconoCheck className="size-4 shrink-0 text-primary-text" />
-                    ) : null}
-                  </Opcion>
-                )
-              })}
-              <Opcion
-                name="color"
-                value={libre ? borrador : ultimoLibre}
-                checked={libre}
-                disabled={enviando}
-                onSelect={() => setBorrador(ultimoLibre)}
-                className={cn(
-                  "flex items-center gap-2.5 px-3 py-2.5 transition-[border-color,background-color] duration-150",
-                  libre
-                    ? cn(borde, "bg-primary/10")
-                    : cn(
-                        "border-dashed",
-                        enviando ? "opacity-60" : "hover:bg-muted/60"
-                      )
-                )}
+            {/* Las columnas siguen al ancho del panel, no al de la pantalla:
+                junto al título, en una laptop, el panel es angosto. */}
+            <div className="@container">
+              <div
+                role="radiogroup"
+                aria-labelledby="apariencia-color-titulo"
+                className="grid grid-cols-1 gap-2 @3xs:grid-cols-2 @lg:grid-cols-3 @2xl:grid-cols-4"
               >
-                <span
-                  aria-hidden="true"
-                  className="block size-6 shrink-0 rounded-full ring-1 ring-black/10 ring-inset dark:ring-white/15"
-                  style={{ background: libre ? borrador : ARCOIRIS }}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">
-                    Otro color
-                  </span>
+                {PALETAS.map((paleta) => {
+                  const elegido = borrador === paleta.valor
+                  const nota =
+                    paleta.valor === COLOR_PREDETERMINADO
+                      ? "Predeterminado"
+                      : paleta.nota
+                  return (
+                    <Opcion
+                      key={paleta.valor}
+                      name="color"
+                      value={paleta.valor}
+                      checked={elegido}
+                      disabled={enviando}
+                      onSelect={() => setBorrador(paleta.valor)}
+                      className={cn(
+                        "flex items-center gap-2 px-3 py-2.5 transition-[border-color,background-color] duration-150",
+                        elegido
+                          ? cn(borde, "bg-primary/10")
+                          : enviando
+                            ? "opacity-60"
+                            : "hover:bg-muted/60"
+                      )}
+                    >
+                      <Muestra
+                        paleta={paleta}
+                        elegido={elegido}
+                        className="size-6"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">
+                          {paleta.nombre}
+                        </span>
+                        {nota ? (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {nota}
+                          </span>
+                        ) : null}
+                      </span>
+                    </Opcion>
+                  )
+                })}
+                <Opcion
+                  name="color"
+                  value={libre ? borrador : ultimoLibre}
+                  checked={libre}
+                  disabled={enviando}
+                  onSelect={() => setBorrador(ultimoLibre)}
+                  className={cn(
+                    "flex items-center gap-2 px-3 py-2.5 transition-[border-color,background-color] duration-150",
+                    libre
+                      ? cn(borde, "bg-primary/10")
+                      : cn(
+                          "border-dashed",
+                          enviando ? "opacity-60" : "hover:bg-muted/60"
+                        )
+                  )}
+                >
                   <span
-                    className={cn(
-                      "block truncate text-xs text-muted-foreground",
-                      libre && "font-mono"
-                    )}
+                    aria-hidden="true"
+                    className="flex size-6 shrink-0 items-center justify-center rounded-full ring-1 ring-black/10 ring-inset dark:ring-white/15"
+                    style={{
+                      background: libre ? borrador : ARCOIRIS,
+                      color: libre ? paletaDe(borrador).claro.texto : undefined,
+                    }}
                   >
-                    {libre ? borrador.toUpperCase() : "Cualquier color"}
+                    {libre ? <IconoCheck className="size-3.5" /> : null}
                   </span>
-                </span>
-                {libre ? (
-                  <IconoCheck className="size-4 shrink-0 text-primary-text" />
-                ) : null}
-              </Opcion>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      Otro color
+                    </span>
+                    <span
+                      className={cn(
+                        "block truncate text-xs text-muted-foreground",
+                        libre && "font-mono"
+                      )}
+                    >
+                      {libre ? borrador.toUpperCase() : "Cualquier color"}
+                    </span>
+                  </span>
+                </Opcion>
+              </div>
             </div>
 
             {libre ? (
