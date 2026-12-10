@@ -1,0 +1,46 @@
+/**
+ * Fechas de la app. Dos reglas:
+ *
+ * - "Hoy" es el día en Lima, donde viven las familias, no el del reloj del
+ *   servidor: Vercel corre en UTC y desde las 7 p. m. ya sería mañana.
+ * - Una fecha de pago es un día del calendario, no un instante: se guarda como
+ *   la medianoche UTC de ese día y se muestra con `timeZone: "UTC"`, así sale
+ *   el mismo día en cualquier servidor.
+ */
+
+/** La zona horaria de las familias. */
+export const ZONA_HORARIA = "America/Lima"
+
+// Por partes y no con un formato de país: el orden no depende del idioma.
+const diaEnLima = new Intl.DateTimeFormat("en-US", {
+  timeZone: ZONA_HORARIA,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+})
+
+/** Hoy en Lima como "AAAA-MM-DD", el valor de un `<input type="date">`. */
+export function hoyEnLima(): string {
+  const partes = Object.fromEntries(
+    diaEnLima.formatToParts(new Date()).map((p) => [p.type, p.value])
+  )
+  return `${partes.year}-${partes.month}-${partes.day}`
+}
+
+/** El mes en curso en Lima: año y mes (1 a 12). */
+export function mesEnLima(): { year: number; month: number } {
+  const hoy = hoyEnLima()
+  return { year: Number(hoy.slice(0, 4)), month: Number(hoy.slice(5, 7)) }
+}
+
+/**
+ * Un día del calendario ("AAAA-MM-DD") como la medianoche UTC de ese día, que
+ * es como se guardan las fechas de pago. Null si no es una fecha válida.
+ */
+export function fechaDeCalendario(valor: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return null
+  const fecha = new Date(`${valor}T00:00:00Z`)
+  if (Number.isNaN(fecha.getTime())) return null
+  // Un día que no existe, como el 30 de febrero, pasaría al mes siguiente.
+  return fecha.toISOString().slice(0, 10) === valor ? fecha : null
+}

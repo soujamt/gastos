@@ -1,3 +1,4 @@
+import { mesEnLima } from "@/lib/fechas"
 import { PeriodStatus, ServiceType } from "@/lib/generated/prisma/enums"
 import { prisma } from "@/lib/prisma"
 
@@ -30,13 +31,8 @@ function latestPeriod() {
 export async function suggestNextPeriod() {
   const latest = await latestPeriod()
   if (!latest) {
-    const now = new Date()
-    return {
-      year: now.getFullYear(),
-      month: now.getMonth() + 1,
-      days: 30,
-      status: PeriodStatus.OPEN,
-    }
+    const { year, month } = mesEnLima()
+    return { year, month, days: 30, status: PeriodStatus.OPEN }
   }
   return {
     year: latest.month === 12 ? latest.year + 1 : latest.year,

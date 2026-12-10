@@ -10,6 +10,7 @@ import {
   FloatingInput,
   FloatingSelect,
 } from "@workspace/ui/components/floating-field"
+import { mesEnLima } from "@/lib/fechas"
 import { PeriodStatus } from "@/lib/generated/prisma/enums"
 import { monthLabels, periodStatusLabels } from "@/lib/labels"
 import type { CarryOverPreview } from "@/lib/periods"
@@ -47,7 +48,8 @@ export function PeriodForm({
   carryOver?: CarryOverPreview | null
 }) {
   const [state, formAction, pending] = useActionState(action, undefined)
-  const now = new Date()
+  // El mes en curso en Lima: el mismo en el servidor (UTC) y en el navegador.
+  const now = mesEnLima()
 
   const form = (
     <form action={formAction} className="flex flex-col gap-5">
@@ -56,7 +58,7 @@ export function PeriodForm({
           id="month"
           name="month"
           label="Mes"
-          defaultValue={initial?.month ?? now.getMonth() + 1}
+          defaultValue={initial?.month ?? now.month}
           autoFocus={modal}
         >
           {monthLabels.map((label, index) => (
@@ -72,7 +74,7 @@ export function PeriodForm({
           label="Año"
           min={2000}
           max={2100}
-          defaultValue={initial?.year ?? now.getFullYear()}
+          defaultValue={initial?.year ?? now.year}
           required
         />
       </div>

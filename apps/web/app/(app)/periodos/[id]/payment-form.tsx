@@ -8,6 +8,7 @@ import {
   FloatingInput,
   FloatingSelect,
 } from "@workspace/ui/components/floating-field"
+import { hoyEnLima } from "@/lib/fechas"
 import { PaymentMethod } from "@/lib/generated/prisma/enums"
 import { paymentMethodLabels } from "@/lib/labels"
 
@@ -28,7 +29,8 @@ export function PaymentForm({
   const [state, formAction, pending] = useActionState(action, undefined)
   const formRef = useRef<HTMLFormElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
-  const today = new Date().toISOString().slice(0, 10)
+  // Hoy en Lima: con toISOString sería el día en UTC, mañana desde las 7 p. m.
+  const today = hoyEnLima()
 
   useEffect(() => {
     if (state?.ok) {

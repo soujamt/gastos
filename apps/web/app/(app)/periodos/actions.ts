@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { requireAdmin } from "@/lib/auth-guards"
+import { fechaDeCalendario, hoyEnLima } from "@/lib/fechas"
 import { flash } from "@/lib/flash"
 import {
   ChargeStatus,
@@ -506,7 +507,11 @@ export async function addPayment(
   const method = (Object.values(PaymentMethod) as string[]).includes(methodRaw)
     ? (methodRaw as PaymentMethod)
     : PaymentMethod.CASH
-  const paidAt = paidAtRaw ? new Date(String(paidAtRaw)) : new Date()
+  // Un día del calendario guardado a medianoche UTC (ver lib/fechas.ts). Sin
+  // fecha, hoy en Lima: `new Date()` sería la hora del servidor y en UTC
+  // saldría mañana desde las 7 p. m.
+  const paidAt = fechaDeCalendario(paidAtRaw ? String(paidAtRaw) : hoyEnLima())
+  if (!paidAt) return { error: "Elige una fecha de pago válida" }
 
   await prisma.payment.create({
     data: { periodId, familyId, amount, method, paidAt, note },

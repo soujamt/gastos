@@ -29,6 +29,8 @@ const fullDate = new Intl.DateTimeFormat("es-PE", {
   day: "2-digit",
   month: "short",
   year: "numeric",
+  // Los pagos se guardan a medianoche UTC (ver lib/fechas.ts).
+  timeZone: "UTC",
 })
 
 export default async function PagosPage() {
