@@ -1,9 +1,10 @@
 "use client"
 
-import { useActionState, useState } from "react"
+import { useActionState, useEffect, useId, useState } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { FloatingInput } from "@workspace/ui/components/floating-field"
+import { IconoCheck } from "@workspace/ui/components/iconos"
 import { Input } from "@workspace/ui/components/input"
 import {
   Table,
@@ -13,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { cn } from "@workspace/ui/lib/utils"
 import { splitEqually } from "@/lib/prorrateo"
 
 import type { OtherChargesState, saveOtherCharges } from "../actions"
@@ -38,6 +40,21 @@ const soles = new Intl.NumberFormat("es-PE", {
 function num(value: string) {
   const n = Number(value)
   return Number.isFinite(n) ? n : 0
+}
+
+/** Se puede aplicar a todas solo un número de cero para arriba: vacío no. */
+function montoValido(value: string) {
+  if (value.trim() === "") return false
+  const n = Number(value)
+  return Number.isFinite(n) && n >= 0
+}
+
+/** Lo último que se aplicó a todas, para avisarlo y poder deshacerlo. */
+type Aplicado = {
+  serviceId: number
+  monto: string
+  /** Valores de esa columna antes de aplicar (`${serviceId}_${familyId}`). */
+  antes: Record<string, string | undefined>
 }
 
 export function OtherChargesForm({
@@ -66,17 +83,65 @@ export function OtherChargesForm({
   const [equalTotals, setEqualTotals] = useState<Record<number, string>>(
     initial.equalTotals
   )
+  const idMismoMonto = useId()
   // Valor del atajo "aplicar a todas", por servicio.
   const [fill, setFill] = useState<Record<number, string>>({})
+  const [aplicado, setAplicado] = useState<Aplicado | null>(null)
+  // Columna recién llenada (o devuelta): se ilumina un momento en la tabla.
+  const [resaltado, setResaltado] = useState<{ serviceId: number } | null>(null)
+
+  useEffect(() => {
+    if (!resaltado) return
+    const t = window.setTimeout(() => setResaltado(null), 900)
+    return () => window.clearTimeout(t)
+  }, [resaltado])
 
   function applyToAll(serviceId: number) {
     const value = fill[serviceId] ?? ""
+    if (!montoValido(value)) return
+    // Aplicar otra vez al mismo servicio, sin tocar la columna a mano entre
+    // medias, conserva los valores de antes de la primera vez: Deshacer vuelve
+    // a lo que había y no a la aplicación anterior.
+    let antes: Aplicado["antes"] = {}
+    if (aplicado?.serviceId === serviceId) {
+      antes = aplicado.antes
+    } else {
+      for (const fam of families) {
+        const key = `${serviceId}_${fam.id}`
+        antes[key] = charges[key]
+      }
+    }
     setCharges((prev) => {
       const next = { ...prev }
-      for (const fam of families) next[`${serviceId}_${fam.id}`] = value
+      for (const key of Object.keys(antes)) next[key] = value
       return next
     })
+    setAplicado({ serviceId, monto: value, antes })
+    setResaltado({ serviceId })
   }
+
+  function deshacer() {
+    if (!aplicado) return
+    const { serviceId, antes } = aplicado
+    setCharges((prev) => {
+      const next = { ...prev }
+      for (const [key, value] of Object.entries(antes)) {
+        if (value === undefined) delete next[key]
+        else next[key] = value
+      }
+      return next
+    })
+    setAplicado(null)
+    setResaltado({ serviceId })
+    // El botón desaparece: el foco vuelve al monto de ese servicio.
+    document.getElementById(`fill_${serviceId}`)?.focus()
+  }
+
+  const servicioAplicado = aplicado
+    ? perFamily.find((s) => s.id === aplicado.serviceId)
+    : undefined
+  const aLasFamilias =
+    families.length === 1 ? "a la familia" : `a las ${families.length} familias`
 
   // Reparto en vivo de los servicios en partes iguales.
   const equalShares = new Map<string, number>()
@@ -94,6 +159,8 @@ export function OtherChargesForm({
   return (
     <form
       action={formAction}
+      // Al guardar ya no hay nada que deshacer ni que recordar.
+      onSubmit={() => setAplicado(null)}
       className="flex flex-col gap-5 rounded-2xl border border-transparent glass p-5 sm:p-6"
     >
       {equal.length > 0 ? (
@@ -133,38 +200,98 @@ export function OtherChargesForm({
       ) : null}
 
       {perFamily.length > 0 ? (
-        <div className="flex flex-col gap-3 rounded-xl border bg-muted/40 p-4">
-          <p className="text-sm font-medium">
-            Aplicar el mismo monto a todas las familias
+        <div
+          role="group"
+          aria-labelledby={idMismoMonto}
+          className="rounded-xl border bg-muted/40 p-4"
+        >
+          <p id={idMismoMonto} className="text-sm font-medium">
+            Mismo monto para todas las familias
           </p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {perFamily.map((s) => (
-              <div key={s.id} className="flex items-center gap-2">
-                <FloatingInput
-                  id={`fill_${s.id}`}
-                  type="number"
-                  label={`${s.name} (S/)`}
-                  hint="0.00"
-                  step="0.01"
-                  min="0"
-                  inputMode="decimal"
-                  value={fill[s.id] ?? ""}
-                  onChange={(e) =>
-                    setFill((prev) => ({ ...prev, [s.id]: e.target.value }))
-                  }
-                  boxClassName="flex-1"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => applyToAll(s.id)}
-                >
-                  Aplicar a todas
-                </Button>
-              </div>
-            ))}
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Escribe cuánto paga cada familia y aplícalo {aLasFamilias} de una
+            vez. Después puedes ajustar alguna antes de guardar.
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {perFamily.map((s) => {
+              const valor = fill[s.id] ?? ""
+              return (
+                <div key={s.id}>
+                  <label
+                    htmlFor={`fill_${s.id}`}
+                    className="mb-1.5 block text-xs font-medium text-muted-foreground"
+                  >
+                    {s.name} por familia
+                    <span className="sr-only"> (en soles)</span>
+                  </label>
+                  {/* Monto y botón en una sola pieza, a la altura de los campos
+                      de la tabla. Enter aplica en vez de guardar el formulario. */}
+                  <div className="flex h-11 items-center rounded-lg border border-input bg-field pr-[3px] pl-3.5 shadow-xs transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/25 sm:h-10 dark:bg-input/30">
+                    <span
+                      aria-hidden="true"
+                      className="text-base text-muted-foreground sm:text-sm"
+                    >
+                      S/
+                    </span>
+                    <input
+                      id={`fill_${s.id}`}
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      inputMode="decimal"
+                      placeholder="0.00"
+                      value={valor}
+                      onChange={(e) =>
+                        setFill((prev) => ({
+                          ...prev,
+                          [s.id]: e.target.value,
+                        }))
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter") return
+                        e.preventDefault()
+                        applyToAll(s.id)
+                      }}
+                      className="h-full w-full min-w-0 flex-1 [appearance:textfield] bg-transparent px-2 text-base tabular-nums outline-none placeholder:text-muted-foreground/75 sm:text-sm [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!montoValido(valor)}
+                      onClick={() => applyToAll(s.id)}
+                      className="h-9 rounded-[calc(var(--radius)-0.25rem)] px-3 sm:h-8"
+                    >
+                      Aplicar a todas
+                      <span className="sr-only"> las familias: {s.name}</span>
+                    </Button>
+                  </div>
+                </div>
+              )
+            })}
           </div>
+          <p
+            role="status"
+            className={cn("text-xs text-muted-foreground", aplicado && "mt-3")}
+          >
+            {aplicado && servicioAplicado ? (
+              <>
+                <IconoCheck
+                  aria-hidden="true"
+                  className="mr-1 inline size-3.5 align-[-2px] text-emerald-600 dark:text-emerald-400"
+                />
+                {servicioAplicado.name}: {soles.format(num(aplicado.monto))}{" "}
+                aplicado {aLasFamilias}. Falta guardar.{" "}
+                <button
+                  type="button"
+                  onClick={deshacer}
+                  className="rounded-sm font-medium text-primary-text underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Deshacer
+                </button>
+              </>
+            ) : null}
+          </p>
         </div>
       ) : null}
 
@@ -234,13 +361,20 @@ export function OtherChargesForm({
                         inputMode="decimal"
                         placeholder="0.00"
                         value={charges[key] ?? ""}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setCharges((prev) => ({
                             ...prev,
                             [key]: e.target.value,
                           }))
-                        }
-                        className={campoTabla}
+                          // Así Deshacer no pisa este cambio hecho a mano.
+                          if (aplicado?.serviceId === s.id) setAplicado(null)
+                        }}
+                        className={cn(
+                          campoTabla,
+                          "transition-[color,background-color,border-color,box-shadow] duration-700 ease-out",
+                          resaltado?.serviceId === s.id &&
+                            "border-primary/60 bg-primary/10 duration-150 dark:bg-primary/15"
+                        )}
                       />
                     </TableCell>
                   )
