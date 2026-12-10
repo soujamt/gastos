@@ -5,7 +5,7 @@ import { Analytics } from "@vercel/analytics/next"
 import "@workspace/ui/globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { leerColorSistema } from "@/lib/apariencia"
-import { estilosDe } from "@/lib/paletas"
+import { barraDelNavegador, estilosDe } from "@/lib/paletas"
 import { cn } from "@workspace/ui/lib/utils"
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
@@ -27,12 +27,16 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "GastosFam", statusBarStyle: "default" },
 }
 
-// La barra del navegador (y la de estado, instalada) toma el fondo de la app.
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f3f6fa" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0c11" },
-  ],
+// La barra del navegador (y la de estado, instalada) toma el fondo de la app,
+// que un tema completo como Coral entibia.
+export async function generateViewport(): Promise<Viewport> {
+  const barra = barraDelNavegador(await leerColorSistema())
+  return {
+    themeColor: [
+      { media: "(prefers-color-scheme: light)", color: barra.claro },
+      { media: "(prefers-color-scheme: dark)", color: barra.oscuro },
+    ],
+  }
 }
 
 export default async function RootLayout({
