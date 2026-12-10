@@ -234,7 +234,7 @@ export default async function DashboardPage() {
         ) : null}
       </div>
 
-      <section className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr]">
         <div className="relative isolate overflow-hidden rounded-2xl bg-hero p-6 text-white shadow-hero sm:p-8">
           {/* Luz suave desde la esquina y un filo claro arriba: profundidad sin
               adornos que compitan con la cifra. */}
@@ -341,8 +341,14 @@ export default async function DashboardPage() {
         ))}
       </section>
 
+      {/* grid-cols-1 fija la columna al ancho de la pantalla: sin ella, la
+          columna crece con el texto más largo y el celular achica toda la
+          página para que quepa. */}
       <section
-        className={cn("grid gap-4", isAdmin && "xl:grid-cols-[1.4fr_1fr]")}
+        className={cn(
+          "grid grid-cols-1 gap-4",
+          isAdmin && "xl:grid-cols-[1.4fr_1fr]"
+        )}
       >
         <Card>
           <CardHeader className="flex-row items-center justify-between">
@@ -462,9 +468,15 @@ export default async function DashboardPage() {
                                   ? "warning"
                                   : "danger"
                               }
-                              className="flex max-w-full text-xs text-muted-foreground"
+                              className={cn(
+                                "flex max-w-full text-xs text-muted-foreground",
+                                // En el celular baja a otro renglón en vez de
+                                // cortar los meses; el punto queda en el primero.
+                                "items-start whitespace-normal [&>:first-child]:mt-[0.3125rem]",
+                                "sm:items-center sm:whitespace-nowrap sm:[&>:first-child]:mt-0"
+                              )}
                             >
-                              <span className="truncate">
+                              <span className="text-pretty sm:truncate">
                                 Debe desde {racha.desde} · {racha.meses} meses
                               </span>
                             </StatusDot>
