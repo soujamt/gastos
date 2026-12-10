@@ -8,6 +8,7 @@ import {
 } from "@workspace/ui/components/table"
 import { BrandLogo } from "@/components/brand-logo"
 import type { EstadoDeCuenta } from "@/lib/estado-de-cuenta"
+import { ZONA_HORARIA } from "@/lib/fechas"
 import { chargeStatusLabels, paymentMethodLabels } from "@/lib/labels"
 
 const soles = new Intl.NumberFormat("es-PE", {
@@ -18,6 +19,15 @@ const longDate = new Intl.DateTimeFormat("es-PE", {
   day: "2-digit",
   month: "long",
   year: "numeric",
+  // Los pagos se guardan a medianoche UTC (ver lib/fechas.ts).
+  timeZone: "UTC",
+})
+// La fecha en que se genera el documento, en cambio, es hoy en Lima.
+const generatedDate = new Intl.DateTimeFormat("es-PE", {
+  day: "2-digit",
+  month: "long",
+  year: "numeric",
+  timeZone: ZONA_HORARIA,
 })
 
 /**
@@ -165,7 +175,7 @@ export function DocumentoEstado({ estado }: { estado: EstadoDeCuenta }) {
       </section>
 
       <footer className="border-t pt-4 text-xs text-muted-foreground">
-        Documento generado el {longDate.format(new Date())} · Consumo de{" "}
+        Documento generado el {generatedDate.format(new Date())} · Consumo de{" "}
         {period.days} días.
       </footer>
     </article>
