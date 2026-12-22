@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next"
 import { Analytics } from "@vercel/analytics/next"
 
 import "@workspace/ui/globals.css"
+import { DestrabarEsperas } from "@/components/destrabar-esperas"
 import { ThemeProvider } from "@/components/theme-provider"
 import { leerColorSistema } from "@/lib/apariencia"
 import { barraDelNavegador, estilosDe } from "@/lib/paletas"
@@ -65,6 +66,7 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: estilosDe(colorSistema) }}
         />
         <ThemeProvider>{children}</ThemeProvider>
+        <DestrabarEsperas />
         <Analytics />
       </body>
     </html>
