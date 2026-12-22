@@ -16,7 +16,7 @@ import { cn } from "@workspace/ui/lib/utils"
  */
 
 const caja =
-  "relative w-full rounded-lg border border-input bg-field shadow-xs transition-[border-color,box-shadow] duration-150 ease-out focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/25 has-[:disabled]:opacity-50 has-[input:read-only]:border-dashed has-[input:read-only]:bg-transparent has-[input:read-only]:shadow-none dark:bg-input/30 dark:has-[input:read-only]:bg-transparent"
+  "relative w-full rounded-lg border border-input bg-field shadow-xs transition-[border-color,box-shadow] duration-150 ease-out focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/25 has-[:disabled]:opacity-50 has-[[readonly]]:border-dashed has-[[readonly]]:bg-transparent has-[[readonly]]:shadow-none dark:bg-input/30 dark:has-[[readonly]]:bg-transparent"
 
 const cajaConError =
   "border-destructive/70 focus-within:border-destructive focus-within:ring-destructive/20"

@@ -52,7 +52,7 @@ async function main() {
   await prisma.user.createMany({ data: revive(data.users, STAMPS, []) as never })
   await prisma.period.createMany({ data: revive(data.periods, STAMPS, []) as never })
   await prisma.bill.createMany({
-    data: revive(data.bills, [...STAMPS, "issueDate"], ["totalAmount"]) as never,
+    data: revive(data.bills, [...STAMPS, "issueDate", "readingDate"], ["totalAmount"]) as never,
   })
   await prisma.reading.createMany({
     data: revive(data.readings, [...STAMPS, "readingDate"], []) as never,
