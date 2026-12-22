@@ -49,7 +49,11 @@ import {
   updatePeriod,
 } from "../actions"
 import { PeriodForm } from "../period-form"
-import { ElectricityForm, type ElectricityInitial } from "./electricity-form"
+import {
+  ElectricityForm,
+  type ElectricityInitial,
+  type PreviousMeter,
+} from "./electricity-form"
 import {
   OtherChargesForm,
   type OtherChargesInitial,
@@ -79,6 +83,11 @@ const shortDate = new Intl.DateTimeFormat("es-PE", {
   // Los pagos se guardan a medianoche UTC (ver lib/fechas.ts).
   timeZone: "UTC",
 })
+
+/** Un día guardado a medianoche UTC como valor de un `<input type="date">`. */
+function diaIso(fecha?: Date | null) {
+  return fecha ? fecha.toISOString().slice(0, 10) : ""
+}
 
 export default async function PeriodoWorkspacePage({
   params,
@@ -180,32 +189,57 @@ export default async function PeriodoWorkspacePage({
 
   const isOpen = period.status === "OPEN"
   const previous = await previousPeriodOf(period.year, period.month)
-  const [earlierReadings, previousStatements] = await Promise.all([
-    service
-      ? prisma.reading.findMany({
-          where: {
-            serviceId: service.id,
-            period: {
-              OR: [
-                { year: { lt: period.year } },
-                { year: period.year, month: { lt: period.month } },
-              ],
+  const [earlierReadings, previousStatements, previousBill] = await Promise.all(
+    [
+      service
+        ? prisma.reading.findMany({
+            where: {
+              serviceId: service.id,
+              period: {
+                OR: [
+                  { year: { lt: period.year } },
+                  { year: period.year, month: { lt: period.month } },
+                ],
+              },
             },
-          },
-          select: {
-            familyId: true,
-            current: true,
-            period: { select: { year: true, month: true, label: true } },
-          },
-        })
-      : [],
-    previous
-      ? prisma.statement.findMany({
-          where: { periodId: previous.id },
-          select: { familyId: true, balance: true },
-        })
-      : [],
-  ])
+            select: {
+              familyId: true,
+              current: true,
+              period: { select: { year: true, month: true, label: true } },
+            },
+          })
+        : [],
+      previous
+        ? prisma.statement.findMany({
+            where: { periodId: previous.id },
+            select: { familyId: true, balance: true },
+          })
+        : [],
+      service && previous
+        ? prisma.bill.findUnique({
+            where: {
+              periodId_serviceId: {
+                periodId: previous.id,
+                serviceId: service.id,
+              },
+            },
+            select: { meterCurr: true, readingDate: true },
+          })
+        : null,
+    ]
+  )
+
+  // Lo mismo para el medidor principal, pero solo desde el mes previo: si ese
+  // mes no anotó su lectura, la de más atrás dejaría meses enteros dentro del
+  // consumo de este.
+  const previousMeter: PreviousMeter | null =
+    previous && previousBill?.meterCurr != null
+      ? {
+          label: previous.label,
+          current: previousBill.meterCurr,
+          date: diaIso(previousBill.readingDate) || null,
+        }
+      : null
 
   // La lectura anterior de un mes es la lectura actual del último mes con
   // lectura de esa familia. Se usa para precargarla y para avisar si no cuadra.
@@ -253,8 +287,12 @@ export default async function PeriodoWorkspacePage({
 
   const initial: ElectricityInitial = {
     totalAmount: bill ? bill.totalAmount.toString() : "",
-    totalMeterKwh: bill?.totalKwh != null ? String(bill.totalKwh) : "",
-    issueDate: bill?.issueDate ? bill.issueDate.toISOString().slice(0, 10) : "",
+    billedKwh: String(bill?.billedKwh ?? ""),
+    issueDate: diaIso(bill?.issueDate),
+    meterPrev: String(bill?.meterPrev ?? previousMeter?.current ?? ""),
+    meterCurr: String(bill?.meterCurr ?? ""),
+    readingDate: diaIso(bill?.readingDate),
+    totalMeterKwh: String(bill?.totalKwh ?? ""),
     readings: readingsInitial,
   }
 
@@ -425,11 +463,15 @@ export default async function PeriodoWorkspacePage({
           <TabsPanel value="lecturas" keepMounted>
             {service ? (
               <ElectricityForm
+                // Como en Otros cargos: al guardar se rehace con lo que quedó
+                // en la base (la lectura anterior deducida, por ejemplo).
+                key={JSON.stringify(initial)}
                 action={saveElectricity.bind(null, periodId)}
                 serviceId={service.id}
                 families={families}
                 initial={initial}
                 previousReadings={previousReadings}
+                previousMeter={previousMeter}
                 prefilledFrom={[...prefilledFrom]}
                 checkContinuity={isOpen}
               />

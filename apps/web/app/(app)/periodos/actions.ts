@@ -215,6 +215,17 @@ export async function togglePeriodStatus(periodId: number) {
   revalidatePath("/periodos")
 }
 
+/**
+ * Un campo de kWh o de lectura: entero de 0 para arriba, null si está vacío y
+ * NaN si no es ninguno de los dos.
+ */
+function kwhDe(formData: FormData, campo: string): number | null {
+  const valor = String(formData.get(campo) ?? "").trim()
+  if (valor === "") return null
+  const n = Number(valor)
+  return Number.isInteger(n) && n >= 0 ? n : NaN
+}
+
 // Calcula el prorrateo de un servicio medido (luz) y guarda recibo, lecturas
 // y cargos por familia para el período.
 export async function saveElectricity(
@@ -226,14 +237,48 @@ export async function saveElectricity(
 
   const serviceId = Number(formData.get("serviceId"))
   const totalAmount = Number(formData.get("totalAmount"))
-  const totalMeterKwhRaw = formData.get("totalMeterKwh")
-  const totalMeterKwh = totalMeterKwhRaw ? Number(totalMeterKwhRaw) : null
-  const issueDateRaw = formData.get("issueDate")
-  const issueDate = issueDateRaw ? new Date(String(issueDateRaw)) : null
+  const issueDate = fechaDeCalendario(String(formData.get("issueDate") ?? ""))
+  const readingDate = fechaDeCalendario(
+    String(formData.get("readingDate") ?? "")
+  )
 
   if (!Number.isInteger(serviceId)) return { error: "Servicio inválido" }
   if (!(totalAmount > 0)) {
     return { error: "El monto del recibo debe ser mayor a 0" }
+  }
+
+  const billedKwh = kwhDe(formData, "billedKwh")
+  const typedMeterKwh = kwhDe(formData, "totalMeterKwh")
+  const typedMeterPrev = kwhDe(formData, "meterPrev")
+  const meterCurr = kwhDe(formData, "meterCurr")
+  if (
+    [billedKwh, typedMeterKwh, typedMeterPrev, meterCurr].some(Number.isNaN)
+  ) {
+    return { error: "Los kWh y las lecturas van en números enteros, sin signo" }
+  }
+
+  // Con las dos lecturas del medidor principal manda la resta, no el consumo
+  // que llegue escrito. Con la actual y el consumo se deduce la anterior. Y la
+  // anterior sola viene precargada: sin la actual no dice nada.
+  let meterPrev: number | null = null
+  let totalMeterKwh = typedMeterKwh
+  if (meterCurr !== null) {
+    if (typedMeterPrev !== null) {
+      meterPrev = typedMeterPrev
+      totalMeterKwh = meterCurr - typedMeterPrev
+    } else if (typedMeterKwh !== null) {
+      meterPrev = meterCurr - typedMeterKwh
+    } else {
+      return {
+        error: "Falta la lectura anterior del medidor principal, o su consumo",
+      }
+    }
+    if (meterPrev < 0 || meterPrev > meterCurr) {
+      return {
+        error:
+          "La lectura actual del medidor principal no puede ser menor a la anterior",
+      }
+    }
   }
 
   const families = await prisma.family.findMany({
@@ -273,7 +318,7 @@ export async function saveElectricity(
     if (totalMeterKwh == null) {
       return {
         error:
-          "Ingresa el consumo total del medidor para calcular la familia resto",
+          "Ingresa las lecturas del medidor principal, o su consumo, para calcular la familia resto",
       }
     }
     kwhByFamily.set(resto.id, restoKwh(totalMeterKwh, submeteredKwh))
@@ -286,21 +331,21 @@ export async function saveElectricity(
   const { totalKwh, shares } = computeShares(totalAmount, shareInput)
   const billKwh = totalMeterKwh ?? totalKwh
 
+  const bill = {
+    totalAmount,
+    totalKwh: billKwh,
+    meterPrev,
+    meterCurr,
+    readingDate,
+    billedKwh,
+    issueDate,
+  }
+
   await prisma.$transaction(async (tx) => {
     await tx.bill.upsert({
       where: { periodId_serviceId: { periodId, serviceId } },
-      update: {
-        totalAmount,
-        totalKwh: billKwh,
-        issueDate,
-      },
-      create: {
-        periodId,
-        serviceId,
-        totalAmount,
-        totalKwh: billKwh,
-        issueDate,
-      },
+      update: bill,
+      create: { periodId, serviceId, ...bill },
     })
 
     for (const r of readings) {

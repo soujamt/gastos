@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useActionState, useState } from "react"
+import { Fragment, type ReactNode, useActionState, useState } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { FloatingInput } from "@workspace/ui/components/floating-field"
@@ -25,8 +25,14 @@ type ReadingState = Record<number, { previous: string; current: string }>
 
 export type ElectricityInitial = {
   totalAmount: string
-  totalMeterKwh: string
+  /** Los kWh que cobra el recibo. */
+  billedKwh: string
   issueDate: string
+  meterPrev: string
+  meterCurr: string
+  readingDate: string
+  /** Consumo del medidor principal cuando no hay lecturas para calcularlo. */
+  totalMeterKwh: string
   readings: ReadingState
 }
 
@@ -44,19 +50,33 @@ const listFormat = new Intl.ListFormat("es", {
   style: "long",
   type: "conjunction",
 })
+const fechaLarga = new Intl.DateTimeFormat("es-PE", {
+  day: "numeric",
+  month: "long",
+  // Las fechas de lectura son días del calendario (ver lib/fechas.ts).
+  timeZone: "UTC",
+})
 
 type PreviousReading = { label: string; current: number }
+/** La última lectura del medidor principal, con su fecha si se anotó. */
+export type PreviousMeter = PreviousReading & { date: string | null }
+
+/** Días entre dos fechas "AAAA-MM-DD". */
+function diasEntre(desde: string, hasta: string) {
+  return Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000)
+}
 
 /**
  * Explica qué pasa si la lectura anterior no es la lectura actual del mes
  * previo: si es menor, esos kWh ya se cobraron el mes pasado; si es mayor,
- * nadie los paga a esa familia y terminan en la familia resto.
+ * nadie los paga a esa familia y terminan en la familia resto. Sin familia, es
+ * el medidor principal: esos kWh no se reparten entre nadie.
  */
 function continuityWarning(
   gap: number,
   last: PreviousReading,
-  familyName: string,
-  restoName: string | undefined
+  familyName?: string,
+  restoName?: string
 ) {
   const kwh = Math.abs(gap)
   const one = plural.select(kwh) === "one"
@@ -64,10 +84,32 @@ function continuityWarning(
   if (gap < 0) {
     return `${reference}: ${one ? "se cobraría" : "se cobrarían"} ${kwh} kWh dos veces.`
   }
+  const quedaria = `${reference}: ${one ? "quedaría" : "quedarían"} ${kwh} kWh`
+  if (!familyName) return `${quedaria} sin repartir.`
   const payer = restoName
     ? `; ${one ? "lo pagaría" : "los pagaría"} ${restoName}`
     : ""
-  return `${reference}: ${one ? "quedaría" : "quedarían"} ${kwh} kWh sin cobrar a ${familyName}${payer}.`
+  return `${quedaria} sin cobrar a ${familyName}${payer}.`
+}
+
+/** Aviso de que una lectura anterior no cuadra, con el atajo para corregirla. */
+function AvisoLectura({
+  children,
+  valor,
+  onUsar,
+}: {
+  children: ReactNode
+  valor: number
+  onUsar: () => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-amber-500/10 px-3 py-2 text-sm whitespace-normal text-amber-900 dark:text-amber-200">
+      <span className="min-w-0 flex-1">{children}</span>
+      <Button type="button" variant="outline" size="xs" onClick={onUsar}>
+        Usar {valor}
+      </Button>
+    </div>
+  )
 }
 
 export function ElectricityForm({
@@ -76,6 +118,7 @@ export function ElectricityForm({
   families,
   initial,
   previousReadings = {},
+  previousMeter = null,
   prefilledFrom = [],
   checkContinuity = false,
 }: {
@@ -88,6 +131,8 @@ export function ElectricityForm({
   initial: ElectricityInitial
   /** familyId -> lectura actual del último mes con lectura de esa familia. */
   previousReadings?: Record<number, PreviousReading>
+  /** Lectura actual del medidor principal en el mes previo. */
+  previousMeter?: PreviousMeter | null
   /** Meses de los que se precargó la lectura anterior. */
   prefilledFrom?: string[]
   /** Avisar si la lectura anterior no cuadra con el mes previo (períodos abiertos). */
@@ -99,6 +144,10 @@ export function ElectricityForm({
   const resto = families.find((f) => !f.hasSubmeter)
 
   const [totalAmount, setTotalAmount] = useState(initial.totalAmount)
+  const [billedKwh, setBilledKwh] = useState(initial.billedKwh)
+  const [meterPrev, setMeterPrev] = useState(initial.meterPrev)
+  const [meterCurr, setMeterCurr] = useState(initial.meterCurr)
+  const [readingDate, setReadingDate] = useState(initial.readingDate)
   const [totalMeterKwh, setTotalMeterKwh] = useState(initial.totalMeterKwh)
   const [readings, setReadings] = useState<ReadingState>(initial.readings)
 
@@ -113,14 +162,29 @@ export function ElectricityForm({
     }))
   }
 
+  // Con las dos lecturas del medidor principal el consumo sale solo. Sin ellas
+  // se escribe a mano: es lo que tienen los meses anteriores.
+  const meterDiff =
+    meterPrev.trim() !== "" && meterCurr.trim() !== ""
+      ? num(meterCurr) - num(meterPrev)
+      : null
+  const meterKwh =
+    meterDiff === null ? num(totalMeterKwh) : Math.max(0, meterDiff)
+  const meterGap =
+    checkContinuity && previousMeter && meterPrev.trim() !== ""
+      ? num(meterPrev) - previousMeter.current
+      : 0
+  const dias =
+    previousMeter?.date && readingDate
+      ? diasEntre(previousMeter.date, readingDate)
+      : null
+
   const submeteredKwh = submetered.reduce((sum, f) => {
     const r = readings[f.id] ?? { previous: "", current: "" }
     return sum + Math.max(0, num(r.current) - num(r.previous))
   }, 0)
 
-  const restoConsumption = resto
-    ? restoKwh(num(totalMeterKwh), submeteredKwh)
-    : 0
+  const restoConsumption = resto ? restoKwh(meterKwh, submeteredKwh) : 0
 
   const shareInput = [
     ...submetered.map((f) => {
@@ -143,6 +207,12 @@ export function ElectricityForm({
     ? Number((repartido - num(totalAmount)).toFixed(2))
     : 0
 
+  // El recibo no cobra lo mismo que marcó el medidor: la empresa lo lee otro
+  // día. La diferencia se muestra para notar un recibo raro o un dato mal
+  // escrito.
+  const reciboKwh = num(billedKwh)
+  const diferencia = reciboKwh - meterKwh
+
   return (
     <form
       action={formAction}
@@ -150,38 +220,130 @@ export function ElectricityForm({
     >
       <input type="hidden" name="serviceId" value={serviceId} />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <FloatingInput
-          id="totalAmount"
-          name="totalAmount"
-          type="number"
-          label="Recibo total (S/)"
-          step="0.01"
-          min="0"
-          inputMode="decimal"
-          required
-          value={totalAmount}
-          onChange={(e) => setTotalAmount(e.target.value)}
-        />
-        <FloatingInput
-          id="totalMeterKwh"
-          name="totalMeterKwh"
-          type="number"
-          label="Consumo total medidor (kWh)"
-          min="0"
-          inputMode="numeric"
-          value={totalMeterKwh}
-          onChange={(e) => setTotalMeterKwh(e.target.value)}
-        />
-        <FloatingInput
-          id="issueDate"
-          name="issueDate"
-          type="date"
-          label="Fecha del recibo"
-          fixedLabel
-          defaultValue={initial.issueDate}
-        />
-      </div>
+      <section aria-labelledby="titulo-recibo" className="flex flex-col gap-3">
+        <h3 id="titulo-recibo" className="text-sm font-medium">
+          Recibo
+        </h3>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <FloatingInput
+            id="totalAmount"
+            name="totalAmount"
+            type="number"
+            label="Recibo total (S/)"
+            step="0.01"
+            min="0"
+            inputMode="decimal"
+            required
+            value={totalAmount}
+            onChange={(e) => setTotalAmount(e.target.value)}
+          />
+          <FloatingInput
+            id="billedKwh"
+            name="billedKwh"
+            type="number"
+            label="kWh que cobra el recibo"
+            min="0"
+            inputMode="numeric"
+            value={billedKwh}
+            onChange={(e) => setBilledKwh(e.target.value)}
+          />
+          <FloatingInput
+            id="issueDate"
+            name="issueDate"
+            type="date"
+            label="Fecha del recibo"
+            fixedLabel
+            defaultValue={initial.issueDate}
+          />
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="titulo-principal"
+        className="flex flex-col gap-3"
+      >
+        <div>
+          <h3 id="titulo-principal" className="text-sm font-medium">
+            Medidor principal
+          </h3>
+          <p className="mt-0.5 text-xs text-pretty text-muted-foreground">
+            El que comparten todas las familias. Con sus dos lecturas, el
+            consumo se calcula solo.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-4 lg:grid-cols-4">
+          <FloatingInput
+            id="meterPrev"
+            name="meterPrev"
+            type="number"
+            label="Lectura anterior"
+            min="0"
+            inputMode="numeric"
+            value={meterPrev}
+            onChange={(e) => setMeterPrev(e.target.value)}
+            boxClassName="min-w-0"
+          />
+          <FloatingInput
+            id="meterCurr"
+            name="meterCurr"
+            type="number"
+            label="Lectura actual"
+            min="0"
+            inputMode="numeric"
+            value={meterCurr}
+            onChange={(e) => setMeterCurr(e.target.value)}
+            error={
+              meterDiff !== null && meterDiff < 0
+                ? "Es menor que la anterior"
+                : undefined
+            }
+            boxClassName="min-w-0"
+          />
+          <FloatingInput
+            id="readingDate"
+            name="readingDate"
+            type="date"
+            label="Fecha de lectura"
+            fixedLabel
+            value={readingDate}
+            onChange={(e) => setReadingDate(e.target.value)}
+            boxClassName="min-w-0"
+          />
+          <FloatingInput
+            id="totalMeterKwh"
+            name="totalMeterKwh"
+            type="number"
+            label="Consumo (kWh)"
+            min="0"
+            inputMode="numeric"
+            readOnly={meterDiff !== null}
+            value={meterDiff !== null ? String(meterKwh) : totalMeterKwh}
+            onChange={(e) => setTotalMeterKwh(e.target.value)}
+            boxClassName="min-w-0"
+          />
+        </div>
+        {meterGap !== 0 && previousMeter ? (
+          <AvisoLectura
+            valor={previousMeter.current}
+            onUsar={() => setMeterPrev(String(previousMeter.current))}
+          >
+            {continuityWarning(meterGap, previousMeter)}
+          </AvisoLectura>
+        ) : null}
+        {dias !== null && previousMeter?.date ? (
+          dias > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {dias} {dias === 1 ? "día" : "días"} desde la lectura anterior,
+              del {fechaLarga.format(new Date(previousMeter.date))}.
+            </p>
+          ) : (
+            <p className="text-xs text-amber-800 dark:text-amber-300">
+              La fecha de lectura debería ser posterior a la anterior, del{" "}
+              {fechaLarga.format(new Date(previousMeter.date))}.
+            </p>
+          )
+        ) : null}
+      </section>
 
       {prefilledFrom.length > 0 ? (
         <p className="-mb-3 text-xs text-muted-foreground">
@@ -287,30 +449,14 @@ export function ElectricityForm({
                         colSpan={6}
                         className="pt-0 max-sm:block max-sm:pb-4"
                       >
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-amber-500/10 px-3 py-2 text-sm whitespace-normal text-amber-900 dark:text-amber-200">
-                          <span className="min-w-0 flex-1">
-                            {continuityWarning(
-                              gap,
-                              last,
-                              fam.name,
-                              resto?.name
-                            )}
-                          </span>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="xs"
-                            onClick={() =>
-                              setReading(
-                                fam.id,
-                                "previous",
-                                String(last.current)
-                              )
-                            }
-                          >
-                            Usar {last.current}
-                          </Button>
-                        </div>
+                        <AvisoLectura
+                          valor={last.current}
+                          onUsar={() =>
+                            setReading(fam.id, "previous", String(last.current))
+                          }
+                        >
+                          {continuityWarning(gap, last, fam.name, resto?.name)}
+                        </AvisoLectura>
                       </TableCell>
                     </TableRow>
                   ) : null}
@@ -371,12 +517,42 @@ export function ElectricityForm({
             </span>
           </span>
         ) : null}
+        {reciboKwh > 0 ? (
+          <span>
+            Recibo:{" "}
+            <span className="font-semibold text-foreground">
+              {reciboKwh} kWh
+            </span>
+            {meterKwh > 0
+              ? diferencia === 0
+                ? ", igual que tu medidor"
+                : `, ${Math.abs(diferencia)} ${diferencia > 0 ? "más" : "menos"} que tu medidor`
+              : ""}
+            {num(totalAmount) > 0 ? (
+              <>
+                , a{" "}
+                <span className="font-semibold text-foreground">
+                  {soles.format(num(totalAmount) / reciboKwh)}
+                </span>{" "}
+                por kWh
+              </>
+            ) : null}
+          </span>
+        ) : null}
       </div>
 
-      {resto && !num(totalMeterKwh) ? (
+      {resto && meterKwh > 0 && submeteredKwh > meterKwh ? (
+        <p className="rounded-xl bg-amber-500/10 px-3.5 py-3 text-sm text-pretty text-amber-900 dark:text-amber-200">
+          Los medidores de las familias suman {submeteredKwh} kWh, más que los{" "}
+          {meterKwh} del medidor principal: {resto.name} quedaría en 0. Revisa
+          las lecturas.
+        </p>
+      ) : null}
+
+      {resto && !meterKwh ? (
         <p className="text-sm text-muted-foreground">
-          Ingresa el consumo total del medidor para repartir el consumo de{" "}
-          {nameById.get(resto.id)}.
+          Ingresa las lecturas del medidor principal, o su consumo, para
+          calcular lo que le toca a {nameById.get(resto.id)}.
         </p>
       ) : null}
 

@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { IconoLecturas } from "@workspace/ui/components/iconos"
+import { IconoLecturas, IconoServicios } from "@workspace/ui/components/iconos"
 
 import { Avatar } from "@workspace/ui/components/avatar"
 import { EmptyState } from "@workspace/ui/components/empty-state"
@@ -19,6 +19,14 @@ import { DataPanel } from "../_components/data-panel"
 import { FilterChips } from "../_components/filter-chips"
 import { PageHeader } from "../_components/page-header"
 
+const shortDate = new Intl.DateTimeFormat("es-PE", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  // Las fechas de lectura son días del calendario (ver lib/fechas.ts).
+  timeZone: "UTC",
+})
+
 export default async function LecturasPage({
   searchParams,
 }: {
@@ -30,7 +38,7 @@ export default async function LecturasPage({
   const periodFilter = Number(periodo)
   const hasFilter = Number.isInteger(periodFilter) && periodFilter > 0
 
-  const [periods, readings] = await Promise.all([
+  const [periods, readings, meterBills] = await Promise.all([
     prisma.period.findMany({
       orderBy: [{ year: "desc" }, { month: "desc" }],
       select: { id: true, label: true, _count: { select: { readings: true } } },
@@ -42,6 +50,18 @@ export default async function LecturasPage({
         period: { select: { id: true, label: true, year: true, month: true } },
         service: { select: { name: true, unit: true } },
       },
+    }),
+    // El medidor principal se anota con el recibo de cada mes.
+    prisma.bill.findMany({
+      where: {
+        meterCurr: { not: null },
+        ...(hasFilter ? { periodId: periodFilter } : {}),
+      },
+      include: {
+        period: { select: { id: true, label: true } },
+        service: { select: { unit: true } },
+      },
+      orderBy: [{ period: { year: "desc" } }, { period: { month: "desc" } }],
     }),
   ])
 
@@ -82,8 +102,8 @@ export default async function LecturasPage({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Lecturas"
-        eyebrow="Sub-medidores"
-        description="Historial de lecturas y consumo calculado por familia y período."
+        eyebrow="Medidores"
+        description="Historial de lecturas y consumo de cada familia y del medidor principal."
       />
 
       {readings.length === 0 && !hasFilter ? (
@@ -182,6 +202,58 @@ export default async function LecturasPage({
               </Table>
             </DataPanel>
           )}
+
+          {meterBills.length > 0 ? (
+            <DataPanel
+              meta={[{ icon: IconoServicios, label: "Medidor principal" }]}
+            >
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Período</TableHead>
+                    <TableHead>Fecha</TableHead>
+                    <TableHead className="text-right">Lect. anterior</TableHead>
+                    <TableHead className="text-right">Lect. actual</TableHead>
+                    <TableHead className="text-right">Consumo</TableHead>
+                    <TableHead className="text-right">
+                      Cobra el recibo
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {meterBills.map((b) => (
+                    <TableRow key={b.id}>
+                      <TableCell>
+                        <Link
+                          href={`/periodos/${b.period.id}?seccion=lecturas`}
+                          className="font-medium hover:text-primary-text hover:underline"
+                        >
+                          {b.period.label}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
+                        {b.readingDate ? shortDate.format(b.readingDate) : "—"}
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground tabular-nums">
+                        {b.meterPrev}
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground tabular-nums">
+                        {b.meterCurr}
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {b.totalKwh} {b.service.unit ?? ""}
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground tabular-nums">
+                        {b.billedKwh != null
+                          ? `${b.billedKwh} ${b.service.unit ?? ""}`
+                          : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </DataPanel>
+          ) : null}
         </>
       )}
     </div>

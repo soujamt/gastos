@@ -119,9 +119,15 @@ model Bill {
   periodId    Int
   serviceId   Int
   totalAmount Decimal   @db.Decimal(10, 2)
-  totalKwh    Int? // consumo total del medidor principal (servicios medidos)
-  meterPrev   Int? // sin uso: la app no pide las lecturas del medidor principal
-  meterCurr   Int? // sin uso: se conservan para no migrar; siempre vacías
+  // Lo que marcó el medidor principal entre dos lecturas de la familia: es lo
+  // que se reparte. meterCurr - meterPrev si se anotaron; si no, escrito a mano.
+  totalKwh    Int?
+  meterPrev   Int?
+  meterCurr   Int?
+  readingDate DateTime? // día en que se leyeron los medidores (medianoche UTC)
+  // Lo que cobra la empresa. No es totalKwh: ella lee el medidor otro día. Es
+  // el que da el precio real por kWh.
+  billedKwh   Int?
   issueDate   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
