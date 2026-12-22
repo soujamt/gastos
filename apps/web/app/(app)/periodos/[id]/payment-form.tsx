@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useEffect, useRef } from "react"
+import { useActionState, useEffect, useRef, useState } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { DialogClose } from "@workspace/ui/components/dialog"
@@ -11,52 +11,56 @@ import {
 import { hoyEnLima } from "@/lib/fechas"
 import { PaymentMethod } from "@/lib/generated/prisma/enums"
 import { paymentMethodLabels } from "@/lib/labels"
+import type { FamiliaQuePaga, PagoInicial } from "@/lib/pagos"
+import { roundToStep } from "@/lib/prorrateo"
 
 import type { addPayment, PaymentState } from "../actions"
 
+const soles = new Intl.NumberFormat("es-PE", {
+  style: "currency",
+  currency: "PEN",
+})
+
+/** Registrar o corregir un pago. Va dentro de un diálogo: al guardar, lo cierra. */
 export function PaymentForm({
   action,
   families,
-  modal = false,
+  initial,
+  submitLabel = "Registrar pago",
 }: {
   action: (
     prev: PaymentState,
     formData: FormData
   ) => ReturnType<typeof addPayment>
-  families: { id: number; name: string }[]
-  modal?: boolean
+  families: FamiliaQuePaga[]
+  /** El pago que se corrige; sin él, se registra uno nuevo. */
+  initial?: PagoInicial
+  submitLabel?: string
 }) {
   const [state, formAction, pending] = useActionState(action, undefined)
-  const formRef = useRef<HTMLFormElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
-  // Hoy en Lima: con toISOString sería el día en UTC, mañana desde las 7 p. m.
-  const today = hoyEnLima()
+  const [familyId, setFamilyId] = useState(
+    initial ? String(initial.familyId) : ""
+  )
+  const [amount, setAmount] = useState(initial?.amount ?? "")
 
   useEffect(() => {
-    if (state?.ok) {
-      formRef.current?.reset()
-      if (modal) closeRef.current?.click()
-    }
-  }, [modal, state])
+    if (state?.ok) closeRef.current?.click()
+  }, [state])
+
+  const familia = families.find((f) => String(f.id) === familyId)
 
   return (
-    <form
-      ref={formRef}
-      action={formAction}
-      className={
-        modal
-          ? "flex flex-col gap-5"
-          : "flex flex-col gap-4 rounded-2xl border border-transparent glass p-5"
-      }
-    >
-      <div
-        className={
-          modal
-            ? "grid gap-4 sm:grid-cols-2"
-            : "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-        }
-      >
-        <FloatingSelect id="familyId" name="familyId" label="Familia" required>
+    <form action={formAction} className="flex flex-col gap-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <FloatingSelect
+          id="familyId"
+          name="familyId"
+          label="Familia"
+          required
+          value={familyId}
+          onValueChange={(valor) => setFamilyId(String(valor ?? ""))}
+        >
           {families.map((f) => (
             <option key={f.id} value={f.id}>
               {f.name}
@@ -70,9 +74,23 @@ export function PaymentForm({
           label="Monto (S/)"
           hint="0.00"
           step="0.01"
-          min="0"
+          min="0.01"
           inputMode="decimal"
           required
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+        />
+        <SaldoConElPago
+          familia={familia}
+          // Al corregir un pago, su monto vuelve a la cuenta de esa familia.
+          devuelto={
+            initial && familia?.id === initial.familyId
+              ? Number(initial.amount)
+              : 0
+          }
+          monto={Number(amount) || 0}
+          corrigiendo={Boolean(initial)}
+          onPagoTodo={(saldo) => setAmount(String(saldo))}
         />
         <FloatingInput
           id="paidAt"
@@ -80,13 +98,15 @@ export function PaymentForm({
           type="date"
           label="Fecha"
           fixedLabel
-          defaultValue={today}
+          // Hoy en Lima: con toISOString sería el día en UTC, mañana desde las
+          // 7 p. m.
+          defaultValue={initial?.paidAt ?? hoyEnLima()}
         />
         <FloatingSelect
           id="method"
           name="method"
           label="Método"
-          defaultValue={PaymentMethod.CASH}
+          defaultValue={initial?.method ?? PaymentMethod.CASH}
         >
           {Object.values(PaymentMethod).map((m) => (
             <option key={m} value={m}>
@@ -100,6 +120,7 @@ export function PaymentForm({
         name="note"
         label="Nota (opcional)"
         hint="Referencia, observación…"
+        defaultValue={initial?.note}
       />
 
       {state?.error ? (
@@ -112,18 +133,78 @@ export function PaymentForm({
       ) : null}
 
       <div className="flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:justify-end">
-        {modal ? (
-          <DialogClose
-            ref={closeRef}
-            render={<Button type="button" variant="outline" />}
-          >
-            Cancelar
-          </DialogClose>
-        ) : null}
+        <DialogClose
+          ref={closeRef}
+          render={<Button type="button" variant="outline" />}
+        >
+          Cancelar
+        </DialogClose>
         <Button type="submit" disabled={pending}>
-          {pending ? "Guardando…" : "Registrar pago"}
+          {pending ? "Guardando…" : submitLabel}
         </Button>
       </div>
     </form>
+  )
+}
+
+/**
+ * Cuánto debe la familia elegida y cómo queda con el monto escrito, para no
+ * tener que buscar su saldo antes de anotar el pago.
+ */
+function SaldoConElPago({
+  familia,
+  devuelto,
+  monto,
+  corrigiendo,
+  onPagoTodo,
+}: {
+  familia?: FamiliaQuePaga
+  devuelto: number
+  monto: number
+  corrigiendo: boolean
+  onPagoTodo: (saldo: number) => void
+}) {
+  // Se redondea al final, igual que el saldo que guarda la app.
+  const debia = (familia?.debe ?? 0) + devuelto
+  const saldo = roundToStep(debia)
+  const quedara = roundToStep(debia - monto)
+
+  return (
+    <div className="flex min-h-14 items-center justify-between gap-3 rounded-lg bg-muted/55 px-3.5 py-2 text-sm sm:col-span-2">
+      <p role="status" className="min-w-0 text-pretty text-muted-foreground">
+        {!familia ? (
+          "Elige la familia para ver cuánto debe."
+        ) : (
+          <>
+            <span className="font-medium text-foreground tabular-nums">
+              {saldo > 0
+                ? `${corrigiendo ? "Sin este pago debe" : "Debe"} ${soles.format(saldo)}`
+                : saldo < 0
+                  ? `Tiene ${soles.format(-saldo)} a favor`
+                  : "Está al día"}
+            </span>
+            {monto > 0 ? (
+              <span className="block text-xs tabular-nums">
+                {quedara > 0
+                  ? `Quedará debiendo ${soles.format(quedara)}`
+                  : quedara < 0
+                    ? `Quedará con ${soles.format(-quedara)} a favor`
+                    : "Quedará al día"}
+              </span>
+            ) : null}
+          </>
+        )}
+      </p>
+      {saldo > 0 ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onPagoTodo(saldo)}
+        >
+          Pagó todo
+        </Button>
+      ) : null}
+    </div>
   )
 }

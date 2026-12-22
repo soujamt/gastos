@@ -44,3 +44,11 @@ export function fechaDeCalendario(valor: string): Date | null {
   // Un día que no existe, como el 30 de febrero, pasaría al mes siguiente.
   return fecha.toISOString().slice(0, 10) === valor ? fecha : null
 }
+
+/**
+ * Lo contrario de `fechaDeCalendario`: un día guardado, como el valor de un
+ * `<input type="date">`. Vacío si no hay fecha.
+ */
+export function diaDeCalendario(fecha?: Date | null): string {
+  return fecha ? fecha.toISOString().slice(0, 10) : ""
+}

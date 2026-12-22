@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma"
-import { roundToStep } from "@/lib/statements"
+import { roundToStep } from "@/lib/prorrateo"
 
 /** Menos de medio céntimo cuenta como cero. */
 const EPSILON = 0.005

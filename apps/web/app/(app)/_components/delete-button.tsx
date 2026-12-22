@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef } from "react"
+import { type ReactNode, type RefObject, useRef } from "react"
 import { IconoAlerta, IconoEliminar } from "@workspace/ui/components/iconos"
 
 import {
@@ -16,19 +16,18 @@ import {
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
 
-export function DeleteButton({
-  confirmText = "Esta acción no se puede deshacer y el registro dejará de estar disponible.",
-}: {
-  confirmText?: string
-}) {
+const AVISO =
+  "Esta acción no se puede deshacer y el registro dejará de estar disponible."
+
+/** Botón de eliminar de una fila: confirma y envía el formulario que lo rodea. */
+export function DeleteButton({ confirmText }: { confirmText?: string }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
 
-  function confirmDelete() {
-    triggerRef.current?.closest("form")?.requestSubmit()
-  }
-
   return (
-    <AlertDialog>
+    <ConfirmDelete
+      confirmText={confirmText}
+      onConfirm={() => triggerRef.current?.closest("form")?.requestSubmit()}
+    >
       <AlertDialogTrigger
         ref={triggerRef}
         type="button"
@@ -40,9 +39,36 @@ export function DeleteButton({
       >
         <IconoEliminar />
       </AlertDialogTrigger>
+    </ConfirmDelete>
+  )
+}
+
+/**
+ * La confirmación de eliminar. Con un disparador adentro (DeleteButton) o
+ * abierta desde fuera con `open`, por ejemplo desde un menú.
+ */
+export function ConfirmDelete({
+  confirmText = AVISO,
+  onConfirm,
+  open,
+  onOpenChange,
+  finalFocus,
+  children,
+}: {
+  confirmText?: string
+  onConfirm: () => void
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  /** Dónde queda el foco al cancelar, si no hay disparador al que volver. */
+  finalFocus?: RefObject<HTMLElement | null>
+  children?: ReactNode
+}) {
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      {children}
       <AlertDialogPortal>
         <AlertDialogBackdrop />
-        <AlertDialogPopup>
+        <AlertDialogPopup finalFocus={finalFocus}>
           <div className="flex size-11 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
             <IconoAlerta className="size-5" />
           </div>
@@ -63,7 +89,7 @@ export function DeleteButton({
                 <Button
                   type="button"
                   variant="destructive"
-                  onClick={confirmDelete}
+                  onClick={onConfirm}
                 />
               }
             >

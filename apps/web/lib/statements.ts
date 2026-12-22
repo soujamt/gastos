@@ -1,7 +1,7 @@
 import { ChargeStatus, PeriodStatus } from "@/lib/generated/prisma/enums"
 import { nextPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
-import { ROUNDING_STEP } from "@/lib/prorrateo"
+import { roundToStep } from "@/lib/prorrateo"
 
 function round2(n: number) {
   return Math.round(n * 100) / 100
@@ -9,11 +9,6 @@ function round2(n: number) {
 
 /** Diferencia mínima que cuenta como cambio de dinero (medio céntimo). */
 const EPSILON = 0.005
-
-/** Redondea a la unidad de cobro (soles enteros por defecto). */
-export function roundToStep(n: number, step: number = ROUNDING_STEP) {
-  return Number((Math.round(n / step) * step).toFixed(2))
-}
 
 export function statusFor(
   balance: number,

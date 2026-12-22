@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { requireAdmin } from "@/lib/auth-guards"
+import { constanciasDePago } from "@/lib/constancias"
 import { fechaDeCalendario, hoyEnLima } from "@/lib/fechas"
 import { flash } from "@/lib/flash"
 import {
@@ -533,20 +534,17 @@ export async function saveOtherCharges(
   return { ok: true }
 }
 
-export async function addPayment(
-  periodId: number,
-  _prev: PaymentState,
-  formData: FormData
-): Promise<PaymentState> {
-  await requireAdmin()
-
+/** Lee y valida el formulario de un pago, nuevo o corregido. */
+function leerPago(formData: FormData) {
   const familyId = Number(formData.get("familyId"))
   const amount = Number(formData.get("amount"))
   const methodRaw = String(formData.get("method") ?? "")
   const paidAtRaw = formData.get("paidAt")
   const note = String(formData.get("note") ?? "").trim() || null
 
-  if (!Number.isInteger(familyId)) return { error: "Selecciona una familia" }
+  if (!Number.isInteger(familyId) || familyId <= 0) {
+    return { error: "Selecciona una familia" }
+  }
   if (!(amount > 0)) return { error: "El monto debe ser mayor a 0" }
 
   const method = (Object.values(PaymentMethod) as string[]).includes(methodRaw)
@@ -558,20 +556,68 @@ export async function addPayment(
   const paidAt = fechaDeCalendario(paidAtRaw ? String(paidAtRaw) : hoyEnLima())
   if (!paidAt) return { error: "Elige una fecha de pago válida" }
 
-  await prisma.payment.create({
-    data: { periodId, familyId, amount, method, paidAt, note },
+  return { pago: { familyId, amount, method, paidAt, note } }
+}
+
+export async function addPayment(
+  periodId: number,
+  _prev: PaymentState,
+  formData: FormData
+): Promise<PaymentState> {
+  await requireAdmin()
+  const { pago, error } = leerPago(formData)
+  if (!pago) return { error }
+
+  const payment = await prisma.payment.create({
+    data: { periodId, ...pago },
+    include: { family: { select: { name: true } } },
   })
-  await recomputeStatement(periodId, familyId)
+  await recomputeStatement(periodId, pago.familyId)
+
+  const constancia = (await constanciasDePago([payment])).get(payment.id)
   await flash(
     "success",
     "Pago registrado",
-    new Intl.NumberFormat("es-PE", {
-      style: "currency",
-      currency: "PEN",
-    }).format(amount)
+    `${soles.format(pago.amount)} de ${payment.family.name}`,
+    constancia ? { label: "Enviar constancia", href: constancia } : undefined
   )
 
   revalidatePath(`/periodos/${periodId}`)
+  revalidatePath("/pagos")
+  return { ok: true }
+}
+
+/** Corrige un pago sin borrarlo: monto, fecha, método, nota o familia. */
+export async function updatePayment(
+  paymentId: number,
+  _prev: PaymentState,
+  formData: FormData
+): Promise<PaymentState> {
+  await requireAdmin()
+  const { pago, error } = leerPago(formData)
+  if (!pago) return { error }
+
+  const before = await prisma.payment.findUnique({
+    where: { id: paymentId },
+    select: { periodId: true, familyId: true },
+  })
+  if (!before) return { error: "Ese pago ya no existe. Recarga la página." }
+
+  await prisma.payment.update({ where: { id: paymentId }, data: pago })
+  // Si el pago cambió de familia, cambian las dos cuentas.
+  const afectadas = new Set([before.familyId, pago.familyId])
+  for (const familyId of afectadas) {
+    await recomputeStatement(before.periodId, familyId)
+  }
+  await flash(
+    "success",
+    "Pago actualizado",
+    afectadas.size > 1
+      ? "Los saldos de las dos familias se recalcularon."
+      : "El saldo de la familia se recalculó."
+  )
+
+  revalidatePath(`/periodos/${before.periodId}`)
   revalidatePath("/pagos")
   return { ok: true }
 }

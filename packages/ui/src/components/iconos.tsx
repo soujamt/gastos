@@ -36,6 +36,7 @@ import { Logout2 } from "reicon-react/icons/Logout2"
 import { Magnifier } from "reicon-react/icons/Magnifier"
 import { Menu2 } from "reicon-react/icons/Menu2"
 import { Moon } from "reicon-react/icons/Moon"
+import { More } from "reicon-react/icons/More"
 import { Palette } from "reicon-react/icons/Palette"
 import { Pen } from "reicon-react/icons/Pen"
 import { People } from "reicon-react/icons/People"
@@ -50,6 +51,8 @@ import { Sun } from "reicon-react/icons/Sun"
 import { Trash2 } from "reicon-react/icons/Trash2"
 import { Wallet2 } from "reicon-react/icons/Wallet2"
 import { X } from "reicon-react/icons/X"
+
+import { cn } from "@workspace/ui/lib/utils"
 
 /**
  * Iconos del sistema (Reicon, peso relleno), con nombres por lo que
@@ -101,6 +104,21 @@ export const IconoMenu = relleno(Menu2, "Menu")
 export const IconoPlegarMenu = relleno(SidebarLeft, "PlegarMenu")
 export const IconoExpandir = relleno(ChevronExpandY, "Expandir")
 export const IconoCopiar = relleno(Copy, "Copiar")
+/**
+ * Más opciones: tres puntos. El relleno de la librería los mete en un cuadro
+ * oscuro, así que se rellenan los de línea.
+ */
+export function IconoOpciones({ className, ...props }: IconProps) {
+  return (
+    <More
+      weight="Outline"
+      aria-hidden="true"
+      focusable="false"
+      className={cn("[&_path]:fill-current [&_path]:stroke-none", className)}
+      {...props}
+    />
+  )
+}
 /** Mensaje con el cobro: enviar el estado de cuenta o recordar una deuda por WhatsApp. */
 export const IconoMensajeCobro = relleno(ChatRoundMoney, "MensajeCobro")
 

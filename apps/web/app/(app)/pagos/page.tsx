@@ -11,15 +11,16 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { constanciasDePago } from "@/lib/constancias"
 import { paymentMethodLabels } from "@/lib/labels"
+import { familiasQuePagan, pagoInicial } from "@/lib/pagos"
 import { prisma } from "@/lib/prisma"
 import { familyFilter, getViewer } from "@/lib/viewer"
 
-import { DeleteButton } from "../_components/delete-button"
+import { AccionesPago } from "../_components/acciones-pago"
 import { DataPanel } from "../_components/data-panel"
 import { MobileList, MobileListItem } from "../_components/mobile-list"
 import { PageHeader } from "../_components/page-header"
-import { deletePayment } from "../periodos/actions"
 
 const soles = new Intl.NumberFormat("es-PE", {
   style: "currency",
@@ -45,6 +46,44 @@ export default async function PagosPage() {
     orderBy: { paidAt: "desc" },
     take: 200,
   })
+
+  // Solo quien administra corrige pagos y envía constancias.
+  const periodIds = [...new Set(payments.map((p) => p.periodId))]
+  const [familias, cuentas, constancias] = isAdmin
+    ? await Promise.all([
+        prisma.family.findMany({
+          where: { active: true },
+          orderBy: [{ order: "asc" }, { name: "asc" }],
+          select: { id: true, name: true },
+        }),
+        prisma.statement.findMany({
+          where: { periodId: { in: periodIds } },
+          include: { family: { select: { name: true } } },
+        }),
+        constanciasDePago(payments),
+      ])
+    : [[], [], new Map<number, string>()]
+  // Cada pago se corrige contra lo que se debía en su mes.
+  const quienesPagan = new Map(
+    periodIds.map((id) => [
+      id,
+      familiasQuePagan(
+        familias,
+        cuentas.filter((c) => c.periodId === id)
+      ),
+    ])
+  )
+  const accionesDe = (p: (typeof payments)[number], compacto = false) => (
+    <AccionesPago
+      id={p.id}
+      familia={p.family.name}
+      periodo={p.period.label}
+      pago={pagoInicial(p)}
+      familias={quienesPagan.get(p.periodId) ?? []}
+      constancia={constancias.get(p.id)}
+      compacto={compacto}
+    />
+  )
 
   return (
     <div className="flex flex-col gap-6">
@@ -88,14 +127,7 @@ export default async function PagosPage() {
                 }
                 value={soles.format(Number(p.amount))}
                 valueMeta={paymentMethodLabels[p.method]}
-                action={
-                  isAdmin ? (
-                    <form action={deletePayment}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <DeleteButton confirmText="El pago se quitará del historial y el saldo de la familia se recalculará." />
-                    </form>
-                  ) : null
-                }
+                action={isAdmin ? accionesDe(p, true) : null}
               />
             ))}
           </MobileList>
@@ -109,7 +141,11 @@ export default async function PagosPage() {
                   <TableHead>Método</TableHead>
                   <TableHead>Nota</TableHead>
                   <TableHead className="text-right">Monto</TableHead>
-                  {isAdmin ? <TableHead className="w-12" /> : null}
+                  {isAdmin ? (
+                    <TableHead className="w-32">
+                      <span className="sr-only">Acciones</span>
+                    </TableHead>
+                  ) : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -146,10 +182,7 @@ export default async function PagosPage() {
                     </TableCell>
                     {isAdmin ? (
                       <TableCell className="text-right">
-                        <form action={deletePayment}>
-                          <input type="hidden" name="id" value={p.id} />
-                          <DeleteButton confirmText="El pago se quitará del historial y el saldo de la familia se recalculará." />
-                        </form>
+                        {accionesDe(p)}
                       </TableCell>
                     ) : null}
                   </TableRow>

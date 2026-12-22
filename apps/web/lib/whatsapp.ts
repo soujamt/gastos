@@ -1,4 +1,5 @@
 import type { DetalleDeDeuda } from "@/lib/deudas"
+import type { PaymentMethod } from "@/lib/generated/prisma/enums"
 
 /**
  * Mensajes listos para WhatsApp. Se abren con `wa.me` sin número: WhatsApp
@@ -9,6 +10,13 @@ import type { DetalleDeDeuda } from "@/lib/deudas"
 const soles = new Intl.NumberFormat("es-PE", {
   style: "currency",
   currency: "PEN",
+})
+
+const diaYMes = new Intl.DateTimeFormat("es-PE", {
+  day: "numeric",
+  month: "long",
+  // Los pagos se guardan a medianoche UTC (ver lib/fechas.ts).
+  timeZone: "UTC",
 })
 
 /** Menos de medio céntimo cuenta como cero. */
@@ -72,6 +80,48 @@ export function mensajeRecordatorio(datos: {
     lineas.push(`Les recuerdo que tienen un saldo pendiente de ${monto}:`, "")
     if (sinMes > 0) lineas.push(`- Deuda anterior: ${soles.format(sinMes)}`)
     for (const m of meses) lineas.push(`- ${m.mes}: ${soles.format(m.monto)}`)
+  }
+  lineas.push(
+    "",
+    `Pueden ver el detalle de ${datos.periodo} aquí:`,
+    datos.enlace
+  )
+  return lineas.join("\n")
+}
+
+/** Cómo llegó un pago, dentro de una frase. "Otro" no aclara nada: se omite. */
+const porMetodo: Record<PaymentMethod, string> = {
+  CASH: " en efectivo",
+  TRANSFER: " por transferencia",
+  YAPE: " por Yape",
+  PLIN: " por Plin",
+  OTHER: "",
+}
+
+/** Constancia de un pago recibido, con lo que la familia debe hoy. */
+export function mensajeConstancia(datos: {
+  familia: string
+  monto: number
+  fecha: Date
+  metodo: PaymentMethod
+  /** Saldo del último mes de la familia: lo que debe en total. */
+  saldo: number
+  periodo: string
+  enlace: string
+}): string {
+  const lineas = [
+    `Hola, ${datos.familia}.`,
+    `Recibí su pago de *${soles.format(datos.monto)}*${porMetodo[datos.metodo]} el ${diaYMes.format(datos.fecha)}. ¡Gracias!`,
+    "",
+  ]
+  if (datos.saldo > EPSILON) {
+    lineas.push(`Su saldo pendiente es de *${soles.format(datos.saldo)}*.`)
+  } else if (datos.saldo < -EPSILON) {
+    lineas.push(
+      `Están al día y tienen ${soles.format(-datos.saldo)} a su favor.`
+    )
+  } else {
+    lineas.push("Están al día: no tienen saldo pendiente.")
   }
   lineas.push(
     "",

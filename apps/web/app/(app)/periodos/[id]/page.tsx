@@ -24,24 +24,26 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { constanciasDePago } from "@/lib/constancias"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
+import { diaDeCalendario } from "@/lib/fechas"
 import { ServiceType } from "@/lib/generated/prisma/enums"
 import { paymentMethodLabels } from "@/lib/labels"
 import { origenDeLaPeticion } from "@/lib/origen"
+import { familiasQuePagan, pagoInicial } from "@/lib/pagos"
 import { previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
-import { roundToStep } from "@/lib/statements"
+import { roundToStep } from "@/lib/prorrateo"
 import { requireAdminPage } from "@/lib/viewer"
 import { enlaceWhatsApp, mensajeEstadoDeCuenta } from "@/lib/whatsapp"
 
+import { AccionesPago } from "../../_components/acciones-pago"
 import { ChargeStatusDot } from "../../_components/charge-status"
-import { DeleteButton } from "../../_components/delete-button"
 import { FormDialog } from "../../_components/form-dialog"
 import { MobileList, MobileListItem } from "../../_components/mobile-list"
 import {
   addPayment,
   carryForwardDebt,
-  deletePayment,
   pullPreviousBalances,
   saveElectricity,
   saveOtherCharges,
@@ -83,11 +85,6 @@ const shortDate = new Intl.DateTimeFormat("es-PE", {
   // Los pagos se guardan a medianoche UTC (ver lib/fechas.ts).
   timeZone: "UTC",
 })
-
-/** Un día guardado a medianoche UTC como valor de un `<input type="date">`. */
-function diaIso(fecha?: Date | null) {
-  return fecha ? fecha.toISOString().slice(0, 10) : ""
-}
 
 export default async function PeriodoWorkspacePage({
   params,
@@ -237,7 +234,7 @@ export default async function PeriodoWorkspacePage({
       ? {
           label: previous.label,
           current: previousBill.meterCurr,
-          date: diaIso(previousBill.readingDate) || null,
+          date: diaDeCalendario(previousBill.readingDate) || null,
         }
       : null
 
@@ -288,10 +285,10 @@ export default async function PeriodoWorkspacePage({
   const initial: ElectricityInitial = {
     totalAmount: bill ? bill.totalAmount.toString() : "",
     billedKwh: String(bill?.billedKwh ?? ""),
-    issueDate: diaIso(bill?.issueDate),
+    issueDate: diaDeCalendario(bill?.issueDate),
     meterPrev: String(bill?.meterPrev ?? previousMeter?.current ?? ""),
     meterCurr: String(bill?.meterCurr ?? ""),
-    readingDate: diaIso(bill?.readingDate),
+    readingDate: diaDeCalendario(bill?.readingDate),
     totalMeterKwh: String(bill?.totalKwh ?? ""),
     readings: readingsInitial,
   }
@@ -334,7 +331,23 @@ export default async function PeriodoWorkspacePage({
 
   // Cada estado de cuenta se puede mandar por WhatsApp con un enlace de solo
   // lectura, para las familias que no entran a la app.
-  const origen = await origenDeLaPeticion()
+  const [origen, constancias] = await Promise.all([
+    origenDeLaPeticion(),
+    constanciasDePago(payments),
+  ])
+
+  const quienesPagan = familiasQuePagan(families, statements)
+  const accionesDelPago = (p: (typeof payments)[number], compacto = false) => (
+    <AccionesPago
+      id={p.id}
+      familia={p.family.name}
+      periodo={period.label}
+      pago={pagoInicial(p)}
+      familias={quienesPagan}
+      constancia={constancias.get(p.id)}
+      compacto={compacto}
+    />
+  )
   const accionesDe = (s: (typeof statements)[number]) => (
     <AccionesEstado
       familia={s.family.name}
@@ -661,8 +674,7 @@ export default async function PeriodoWorkspacePage({
               >
                 <PaymentForm
                   action={addPayment.bind(null, periodId)}
-                  families={families}
-                  modal
+                  families={quienesPagan}
                 />
               </FormDialog>
             </div>
@@ -676,12 +688,7 @@ export default async function PeriodoWorkspacePage({
                       title={p.family.name}
                       meta={`${shortDate.format(p.paidAt)} · ${paymentMethodLabels[p.method]}`}
                       value={soles.format(Number(p.amount))}
-                      action={
-                        <form action={deletePayment}>
-                          <input type="hidden" name="id" value={p.id} />
-                          <DeleteButton confirmText="El pago se quitará del historial y el saldo de la familia se recalculará." />
-                        </form>
-                      }
+                      action={accionesDelPago(p, true)}
                     />
                   ))}
                 </MobileList>
@@ -694,7 +701,9 @@ export default async function PeriodoWorkspacePage({
                         <TableHead>Método</TableHead>
                         <TableHead>Nota</TableHead>
                         <TableHead className="text-right">Monto</TableHead>
-                        <TableHead className="w-12" />
+                        <TableHead className="w-32">
+                          <span className="sr-only">Acciones</span>
+                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -716,10 +725,7 @@ export default async function PeriodoWorkspacePage({
                             {soles.format(Number(p.amount))}
                           </TableCell>
                           <TableCell className="text-right">
-                            <form action={deletePayment}>
-                              <input type="hidden" name="id" value={p.id} />
-                              <DeleteButton confirmText="El pago se quitará del historial y el saldo de la familia se recalculará." />
-                            </form>
+                            {accionesDelPago(p)}
                           </TableCell>
                         </TableRow>
                       ))}
