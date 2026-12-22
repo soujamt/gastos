@@ -384,7 +384,7 @@ export default async function DashboardPage() {
                       <IconoDinero className="size-5" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
+                      <p className="text-sm font-medium text-pretty break-words">
                         {payment.family.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
@@ -459,7 +459,7 @@ export default async function DashboardPage() {
                           <Link
                             href={`/estado/${latestPeriod.id}/${statement.familyId}`}
                             aria-label={`Estado de cuenta de ${statement.family.name}`}
-                            className="block truncate text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                            className="block text-sm font-medium text-pretty break-words outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
                           >
                             {statement.family.name}
                           </Link>

@@ -17,6 +17,7 @@ import { requireAdminPage } from "@/lib/viewer"
 
 import { DataPanel } from "../_components/data-panel"
 import { FilterChips } from "../_components/filter-chips"
+import { MobileList, MobileListItem } from "../_components/mobile-list"
 import { PageHeader } from "../_components/page-header"
 
 const shortDate = new Intl.DateTimeFormat("es-PE", {
@@ -156,50 +157,76 @@ export default async function LecturasPage({
                 },
               ]}
             >
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Período</TableHead>
-                    <TableHead>Familia</TableHead>
-                    <TableHead>Servicio</TableHead>
-                    <TableHead className="text-right">Lect. anterior</TableHead>
-                    <TableHead className="text-right">Lect. actual</TableHead>
-                    <TableHead className="text-right">Consumo</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {readings.map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell>
+              <MobileList>
+                {readings.map((r) => (
+                  <MobileListItem
+                    key={r.id}
+                    leading={<Avatar name={r.family.name} size="sm" />}
+                    title={r.family.name}
+                    meta={
+                      <>
                         <Link
-                          href={`/periodos/${r.period.id}`}
-                          className="font-medium hover:text-primary-text hover:underline"
+                          href={`/periodos/${r.period.id}?seccion=lecturas`}
+                          className="hover:text-primary-text hover:underline"
                         >
                           {r.period.label}
-                        </Link>
-                      </TableCell>
-                      <TableCell>
-                        <span className="inline-flex items-center gap-2.5">
-                          <Avatar name={r.family.name} size="sm" />
-                          {r.family.name}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {r.service.name}
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground tabular-nums">
-                        {r.previous}
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground tabular-nums">
-                        {r.current}
-                      </TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">
-                        {r.kwh} {r.service.unit ?? ""}
-                      </TableCell>
+                        </Link>{" "}
+                        · de {r.previous} a {r.current}
+                      </>
+                    }
+                    value={`${r.kwh} ${r.service.unit ?? ""}`}
+                    valueMeta={r.service.name}
+                  />
+                ))}
+              </MobileList>
+              <div className="hidden sm:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Período</TableHead>
+                      <TableHead>Familia</TableHead>
+                      <TableHead>Servicio</TableHead>
+                      <TableHead className="text-right">
+                        Lect. anterior
+                      </TableHead>
+                      <TableHead className="text-right">Lect. actual</TableHead>
+                      <TableHead className="text-right">Consumo</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {readings.map((r) => (
+                      <TableRow key={r.id}>
+                        <TableCell>
+                          <Link
+                            href={`/periodos/${r.period.id}`}
+                            className="font-medium hover:text-primary-text hover:underline"
+                          >
+                            {r.period.label}
+                          </Link>
+                        </TableCell>
+                        <TableCell>
+                          <span className="inline-flex items-center gap-2.5">
+                            <Avatar name={r.family.name} size="sm" />
+                            {r.family.name}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {r.service.name}
+                        </TableCell>
+                        <TableCell className="text-right text-muted-foreground tabular-nums">
+                          {r.previous}
+                        </TableCell>
+                        <TableCell className="text-right text-muted-foreground tabular-nums">
+                          {r.current}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {r.kwh} {r.service.unit ?? ""}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             </DataPanel>
           )}
 
@@ -207,51 +234,77 @@ export default async function LecturasPage({
             <DataPanel
               meta={[{ icon: IconoServicios, label: "Medidor principal" }]}
             >
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Período</TableHead>
-                    <TableHead>Fecha</TableHead>
-                    <TableHead className="text-right">Lect. anterior</TableHead>
-                    <TableHead className="text-right">Lect. actual</TableHead>
-                    <TableHead className="text-right">Consumo</TableHead>
-                    <TableHead className="text-right">
-                      Cobra el recibo
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {meterBills.map((b) => (
-                    <TableRow key={b.id}>
-                      <TableCell>
-                        <Link
-                          href={`/periodos/${b.period.id}?seccion=lecturas`}
-                          className="font-medium hover:text-primary-text hover:underline"
-                        >
-                          {b.period.label}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
-                        {b.readingDate ? shortDate.format(b.readingDate) : "—"}
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground tabular-nums">
-                        {b.meterPrev}
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground tabular-nums">
-                        {b.meterCurr}
-                      </TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">
-                        {b.totalKwh} {b.service.unit ?? ""}
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground tabular-nums">
-                        {b.billedKwh != null
-                          ? `${b.billedKwh} ${b.service.unit ?? ""}`
-                          : "—"}
-                      </TableCell>
+              <MobileList>
+                {meterBills.map((b) => (
+                  <MobileListItem
+                    key={b.id}
+                    title={
+                      <Link
+                        href={`/periodos/${b.period.id}?seccion=lecturas`}
+                        className="hover:text-primary-text hover:underline"
+                      >
+                        {b.period.label}
+                      </Link>
+                    }
+                    meta={`${b.readingDate ? `${shortDate.format(b.readingDate)} · ` : ""}de ${b.meterPrev} a ${b.meterCurr}`}
+                    value={`${b.totalKwh} ${b.service.unit ?? ""}`}
+                    valueMeta={
+                      b.billedKwh != null ? `Recibo: ${b.billedKwh}` : null
+                    }
+                  />
+                ))}
+              </MobileList>
+              <div className="hidden sm:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Período</TableHead>
+                      <TableHead>Fecha</TableHead>
+                      <TableHead className="text-right">
+                        Lect. anterior
+                      </TableHead>
+                      <TableHead className="text-right">Lect. actual</TableHead>
+                      <TableHead className="text-right">Consumo</TableHead>
+                      <TableHead className="text-right">
+                        Cobra el recibo
+                      </TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {meterBills.map((b) => (
+                      <TableRow key={b.id}>
+                        <TableCell>
+                          <Link
+                            href={`/periodos/${b.period.id}?seccion=lecturas`}
+                            className="font-medium hover:text-primary-text hover:underline"
+                          >
+                            {b.period.label}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
+                          {b.readingDate
+                            ? shortDate.format(b.readingDate)
+                            : "—"}
+                        </TableCell>
+                        <TableCell className="text-right text-muted-foreground tabular-nums">
+                          {b.meterPrev}
+                        </TableCell>
+                        <TableCell className="text-right text-muted-foreground tabular-nums">
+                          {b.meterCurr}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {b.totalKwh} {b.service.unit ?? ""}
+                        </TableCell>
+                        <TableCell className="text-right text-muted-foreground tabular-nums">
+                          {b.billedKwh != null
+                            ? `${b.billedKwh} ${b.service.unit ?? ""}`
+                            : "—"}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             </DataPanel>
           ) : null}
         </>

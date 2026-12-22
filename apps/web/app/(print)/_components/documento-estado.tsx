@@ -60,7 +60,7 @@ export function DocumentoEstado({ estado }: { estado: EstadoDeCuenta }) {
             </p>
           </div>
         </div>
-        <div className="text-right">
+        <div className="sm:text-right">
           <p className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
             Familia
           </p>
@@ -77,30 +77,43 @@ export function DocumentoEstado({ estado }: { estado: EstadoDeCuenta }) {
             <TableHeader>
               <TableRow>
                 <TableHead>Concepto</TableHead>
-                <TableHead className="text-right">Consumo</TableHead>
-                <TableHead className="text-right">Participación</TableHead>
+                <TableHead className="text-right max-sm:hidden">
+                  Consumo
+                </TableHead>
+                <TableHead className="text-right max-sm:hidden">
+                  Participación
+                </TableHead>
                 <TableHead className="text-right">Importe</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {charges.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell className="font-medium">
-                    {c.service.name}
-                  </TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums">
-                    {c.kwh != null ? `${c.kwh} ${c.service.unit ?? ""}` : "—"}
-                  </TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums">
-                    {c.percentage != null
-                      ? `${(Number(c.percentage) * 100).toFixed(1)}%`
-                      : "—"}
-                  </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
-                    {soles.format(Number(c.amount))}
-                  </TableCell>
-                </TableRow>
-              ))}
+              {charges.map((c) => {
+                const consumo =
+                  c.kwh != null
+                    ? `${c.kwh} ${c.service.unit ?? ""}`.trim()
+                    : null
+                const parte =
+                  c.percentage != null
+                    ? `${(Number(c.percentage) * 100).toFixed(1)}%`
+                    : null
+                return (
+                  <TableRow key={c.id}>
+                    <TableCell className="font-medium">
+                      {c.service.name}
+                      <DetalleEnCelular datos={[consumo, parte]} />
+                    </TableCell>
+                    <TableCell className="text-right text-muted-foreground tabular-nums max-sm:hidden">
+                      {consumo ?? "—"}
+                    </TableCell>
+                    <TableCell className="text-right text-muted-foreground tabular-nums max-sm:hidden">
+                      {parte ?? "—"}
+                    </TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">
+                      {soles.format(Number(c.amount))}
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
               {charges.length === 0 ? (
                 <TableRow>
                   <TableCell
@@ -124,8 +137,8 @@ export function DocumentoEstado({ estado }: { estado: EstadoDeCuenta }) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Fecha</TableHead>
-                  <TableHead>Método</TableHead>
-                  <TableHead>Nota</TableHead>
+                  <TableHead className="max-sm:hidden">Método</TableHead>
+                  <TableHead className="max-sm:hidden">Nota</TableHead>
                   <TableHead className="text-right">Importe</TableHead>
                 </TableRow>
               </TableHeader>
@@ -134,9 +147,14 @@ export function DocumentoEstado({ estado }: { estado: EstadoDeCuenta }) {
                   <TableRow key={p.id}>
                     <TableCell className="text-muted-foreground">
                       {longDate.format(p.paidAt)}
+                      <DetalleEnCelular
+                        datos={[paymentMethodLabels[p.method], p.note]}
+                      />
                     </TableCell>
-                    <TableCell>{paymentMethodLabels[p.method]}</TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="max-sm:hidden">
+                      {paymentMethodLabels[p.method]}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground max-sm:hidden">
                       {p.note ?? "—"}
                     </TableCell>
                     <TableCell className="text-right font-medium tabular-nums">
@@ -194,6 +212,20 @@ export function DocumentoEstado({ estado }: { estado: EstadoDeCuenta }) {
         {period.days} días.
       </footer>
     </article>
+  )
+}
+
+/**
+ * En el celular las tablas dejan solo el concepto y el importe, que si no
+ * quedaba escondido a la derecha; lo demás va en letra chica bajo el concepto.
+ */
+function DetalleEnCelular({ datos }: { datos: (string | null)[] }) {
+  const texto = datos.filter(Boolean).join(" · ")
+  if (!texto) return null
+  return (
+    <span className="mt-0.5 block text-xs font-normal text-pretty whitespace-normal text-muted-foreground tabular-nums sm:hidden">
+      {texto}
+    </span>
   )
 }
 

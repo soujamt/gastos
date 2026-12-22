@@ -6,7 +6,8 @@ import { cn } from "@workspace/ui/lib/utils"
  * Versión para celular de una tabla ancha. Debajo de `sm` cada fila se vuelve
  * un renglón con lo esencial (quién, cuándo y cuánto) y el monto siempre a la
  * vista, en vez de esconderlo tras un desplazamiento horizontal. La tabla
- * completa se muestra desde `sm` envuelta en `hidden sm:block`.
+ * completa se muestra desde `sm` envuelta en `hidden sm:block`. Los textos bajan
+ * de línea en vez de cortarse: un "Pagó S/ 0.00 d…" no dice cuánto falta.
  */
 export function MobileList({
   children,
@@ -38,12 +39,17 @@ export function MobileListItem({
   action?: ReactNode
 }) {
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
-      {leading}
+    <li className="flex items-center gap-2.5 px-4 py-3 min-[380px]:gap-3">
+      {/* En los celulares más angostos ese ancho lo necesita el nombre. */}
+      {leading ? (
+        <div className="shrink-0 max-[339px]:hidden">{leading}</div>
+      ) : null}
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium">{title}</div>
+        <div className="text-sm font-medium text-pretty break-words">
+          {title}
+        </div>
         {meta ? (
-          <div className="mt-0.5 truncate text-xs text-muted-foreground">
+          <div className="mt-0.5 text-xs text-pretty break-words text-muted-foreground">
             {meta}
           </div>
         ) : null}

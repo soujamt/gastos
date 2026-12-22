@@ -2,6 +2,8 @@
 
 import { useState } from "react"
 
+import { cn } from "@workspace/ui/lib/utils"
+
 export type ChartSeries = { key: string; name: string; color: string }
 export type ChartGroup = { label: string; values: Record<string, number> }
 export type ChartUnit = "kwh" | "pen"
@@ -41,6 +43,9 @@ export function BarChart({
   )
   const max = niceMax(rawMax)
   const ticks = [max, max / 2, 0]
+  // Con el año completo, los nombres de tres letras se tocan en un celular
+  // angosto: ahí queda solo la inicial.
+  const apretado = groups.length > 8
 
   return (
     <div className="flex flex-col gap-4">
@@ -58,7 +63,7 @@ export function BarChart({
           ))}
         </div>
 
-        <div className="relative min-w-0 flex-1">
+        <div className="@container relative min-w-0 flex-1">
           {/* Grilla recesiva */}
           <div
             className="pointer-events-none absolute inset-x-0 top-0 flex flex-col justify-between"
@@ -116,9 +121,22 @@ export function BarChart({
                     )
                   })}
                 </div>
-                <span className="mt-2 truncate text-[11px] text-muted-foreground">
+                <span
+                  className={cn(
+                    "mt-2 truncate text-[11px] text-muted-foreground",
+                    apretado && "@max-[16.5rem]:sr-only"
+                  )}
+                >
                   {group.label}
                 </span>
+                {apretado ? (
+                  <span
+                    className="mt-2 hidden text-[11px] text-muted-foreground @max-[16.5rem]:block"
+                    aria-hidden="true"
+                  >
+                    {group.label.slice(0, 1)}
+                  </span>
+                ) : null}
               </div>
             ))}
           </div>

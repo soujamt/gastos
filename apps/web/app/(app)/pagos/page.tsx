@@ -33,6 +33,18 @@ const fullDate = new Intl.DateTimeFormat("es-PE", {
   // Los pagos se guardan a medianoche UTC (ver lib/fechas.ts).
   timeZone: "UTC",
 })
+const shortDate = new Intl.DateTimeFormat("es-PE", {
+  day: "2-digit",
+  month: "short",
+  timeZone: "UTC",
+})
+
+/** Junto al período el año sobra, salvo que se haya pagado en otro. */
+function fechaJuntoAlPeriodo(paidAt: Date, year: number) {
+  return paidAt.getUTCFullYear() === year
+    ? shortDate.format(paidAt)
+    : fullDate.format(paidAt)
+}
 
 export default async function PagosPage() {
   const { familyScope, isAdmin } = await getViewer()
@@ -41,7 +53,7 @@ export default async function PagosPage() {
     where: familyFilter(familyScope),
     include: {
       family: { select: { name: true } },
-      period: { select: { id: true, label: true } },
+      period: { select: { id: true, label: true, year: true } },
     },
     orderBy: { paidAt: "desc" },
     take: 200,
@@ -122,7 +134,7 @@ export default async function PagosPage() {
                 title={isAdmin ? p.family.name : p.period.label}
                 meta={
                   isAdmin
-                    ? `${fullDate.format(p.paidAt)} · ${p.period.label}`
+                    ? `${fechaJuntoAlPeriodo(p.paidAt, p.period.year)} · ${p.period.label}`
                     : fullDate.format(p.paidAt)
                 }
                 value={soles.format(Number(p.amount))}

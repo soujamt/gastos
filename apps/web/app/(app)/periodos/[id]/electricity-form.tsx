@@ -221,9 +221,9 @@ export function ElectricityForm({
       <input type="hidden" name="serviceId" value={serviceId} />
 
       <section aria-labelledby="titulo-recibo" className="flex flex-col gap-3">
-        <h3 id="titulo-recibo" className="text-sm font-medium">
+        <h2 id="titulo-recibo" className="text-sm font-medium">
           Recibo
-        </h3>
+        </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <FloatingInput
             id="totalAmount"
@@ -263,15 +263,15 @@ export function ElectricityForm({
         className="flex flex-col gap-3"
       >
         <div>
-          <h3 id="titulo-principal" className="text-sm font-medium">
+          <h2 id="titulo-principal" className="text-sm font-medium">
             Medidor principal
-          </h3>
+          </h2>
           <p className="mt-0.5 text-xs text-pretty text-muted-foreground">
             El que comparten todas las familias. Con sus dos lecturas, el
             consumo se calcula solo.
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-4 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-x-3 gap-y-4 min-[340px]:grid-cols-2 sm:gap-x-4 lg:grid-cols-4">
           <FloatingInput
             id="meterPrev"
             name="meterPrev"
@@ -307,7 +307,8 @@ export function ElectricityForm({
             fixedLabel
             value={readingDate}
             onChange={(e) => setReadingDate(e.target.value)}
-            boxClassName="min-w-0"
+            // En media fila de un celular angosto la fecha sale cortada.
+            boxClassName="min-w-0 min-[340px]:max-[379px]:col-span-2"
           />
           <FloatingInput
             id="totalMeterKwh"
@@ -319,7 +320,7 @@ export function ElectricityForm({
             readOnly={meterDiff !== null}
             value={meterDiff !== null ? String(meterKwh) : totalMeterKwh}
             onChange={(e) => setTotalMeterKwh(e.target.value)}
-            boxClassName="min-w-0"
+            boxClassName="min-w-0 min-[340px]:max-[379px]:col-span-2"
           />
         </div>
         {meterGap !== 0 && previousMeter ? (
