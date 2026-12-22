@@ -1,5 +1,6 @@
 import { cache } from "react"
 
+import { deudasPorMes, vieneDeAntes } from "@/lib/deudas"
 import { ChargeStatus } from "@/lib/generated/prisma/enums"
 import { prisma } from "@/lib/prisma"
 
@@ -13,7 +14,7 @@ export const cargarEstadoDeCuenta = cache(
     const [period, family, statement, charges, payments] = await Promise.all([
       prisma.period.findUnique({
         where: { id: periodId },
-        select: { id: true, label: true, days: true },
+        select: { id: true, label: true, days: true, year: true, month: true },
       }),
       prisma.family.findUnique({
         where: { id: familyId },
@@ -49,6 +50,8 @@ export const cargarEstadoDeCuenta = cache(
 
     if (!period || !family) return null
 
+    const deuda = (await deudasPorMes([familyId], period)).get(familyId)
+
     return {
       period,
       family,
@@ -59,6 +62,9 @@ export const cargarEstadoDeCuenta = cache(
       paymentsTotal: payments.reduce((sum, p) => sum + Number(p.amount), 0),
       balance: Number(statement?.balance ?? 0),
       status: statement?.status ?? ChargeStatus.PENDING,
+      // De qué meses es el saldo, solo si trae algo de meses anteriores: si
+      // todo es de este mes, el documento ya lo dice.
+      deuda: deuda && vieneDeAntes(deuda, period.id) ? deuda : null,
     }
   }
 )

@@ -45,6 +45,7 @@ export function DocumentoEstado({ estado }: { estado: EstadoDeCuenta }) {
     paymentsTotal,
     balance,
     status,
+    deuda,
   } = estado
 
   return (
@@ -168,9 +169,23 @@ export function DocumentoEstado({ estado }: { estado: EstadoDeCuenta }) {
             {soles.format(balance)}
           </span>
         </div>
-        <p className="text-xs text-muted-foreground">
+        {deuda ? (
+          <div className="mt-1 flex flex-col gap-1.5 border-t pt-3 text-sm">
+            <h3 className="font-medium">De qué meses es este saldo</h3>
+            <dl className="flex flex-col gap-1">
+              {deuda.sinMes > 0 ? (
+                <MesDelSaldo mes="Deuda anterior" monto={deuda.sinMes} />
+              ) : null}
+              {deuda.meses.map((m) => (
+                <MesDelSaldo key={m.periodId} mes={m.mes} monto={m.monto} />
+              ))}
+            </dl>
+          </div>
+        ) : null}
+        <p className="mt-1 text-xs text-pretty text-muted-foreground">
           Estado: {chargeStatusLabels[status]}. El saldo se cobra redondeado a
-          soles enteros.
+          soles enteros
+          {deuda ? " y cada pago cubre primero lo más antiguo" : ""}.
         </p>
       </section>
 
@@ -179,5 +194,14 @@ export function DocumentoEstado({ estado }: { estado: EstadoDeCuenta }) {
         {period.days} días.
       </footer>
     </article>
+  )
+}
+
+function MesDelSaldo({ mes, monto }: { mes: string; monto: number }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-muted-foreground">{mes}</dt>
+      <dd className="tabular-nums">{soles.format(monto)}</dd>
+    </div>
   )
 }

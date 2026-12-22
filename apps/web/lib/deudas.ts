@@ -1,49 +1,107 @@
 import { prisma } from "@/lib/prisma"
+import { roundToStep } from "@/lib/statements"
 
 /** Menos de medio céntimo cuenta como cero. */
 const EPSILON = 0.005
 
-export type RachaDeDeuda = {
-  /** Meses seguidos con saldo por pagar, contando el último período. */
-  meses: number
-  /** El primero de esos meses (su etiqueta, p. ej. "Junio 2026"). */
-  desde: string
+export type DeudaDeUnMes = {
+  periodId: number
+  /** La etiqueta del mes, p. ej. "Octubre 2026". */
+  mes: string
+  monto: number
+}
+
+export type DetalleDeDeuda = {
+  /** Lo que falta pagar de cada mes, del más antiguo al más reciente. */
+  meses: DeudaDeUnMes[]
+  /** Deuda sin mes conocido: de antes del primer período o anotada a mano. */
+  sinMes: number
+}
+
+/** Un mes de la cuenta de una familia: lo que se le cobró y cómo cerró. */
+export type MesDeCuenta = {
+  periodId: number
+  mes: string
+  cargos: number
+  saldo: number
 }
 
 /**
- * Desde cuándo debe cada familia: los meses seguidos, hasta el último período,
- * en que su saldo quedó por pagar. Como el saldo se arrastra, una familia que
- * abona algo pero nunca salda sigue debiendo desde el primer mes. Un mes
- * saldado (o sin estado de cuenta) corta la racha. Solo incluye a quien debe
- * en el último período.
+ * De qué meses es un saldo. Cada pago cubre primero lo más antiguo, así que lo
+ * que falta pagar son siempre los cargos más recientes: se recorre la cuenta
+ * del último mes hacia atrás y cada mes responde hasta por lo que cobró.
+ *
+ * `cuenta` va del mes más reciente al más antiguo, sin saltos.
  */
-export async function rachasDeDeuda(
-  familyIds: number[]
-): Promise<Map<number, RachaDeDeuda>> {
-  const rachas = new Map<number, RachaDeDeuda>()
-  if (familyIds.length === 0) return rachas
+export function repartirDeuda(cuenta: MesDeCuenta[]): DetalleDeDeuda {
+  const meses: DeudaDeUnMes[] = []
+  let sinMes = 0
+  let falta = Math.max(0, cuenta[0]?.saldo ?? 0)
+
+  for (const [i, { periodId, mes, cargos }] of cuenta.entries()) {
+    if (falta <= EPSILON) break
+    // Los cargos se redondean como el saldo: sin esto, unos céntimos de
+    // redondeo pasarían por deuda de un mes anterior.
+    const monto = Math.min(falta, roundToStep(cargos))
+    if (monto > EPSILON) meses.unshift({ periodId, mes, monto })
+
+    // Lo demás ya se debía al empezar el mes. El saldo del mes previo explica
+    // hasta su propio monto; si hay más, alguien escribió la deuda a mano.
+    const deAntes = falta - monto
+    falta = Math.min(deAntes, Math.max(0, cuenta[i + 1]?.saldo ?? 0))
+    sinMes += deAntes - falta
+  }
+
+  return { meses, sinMes: sinMes > EPSILON ? sinMes : 0 }
+}
+
+/**
+ * De qué meses es la deuda de cada familia al cierre de un período. Solo
+ * incluye a quien debe en ese período.
+ */
+export async function deudasPorMes(
+  familyIds: number[],
+  hasta: { year: number; month: number }
+): Promise<Map<number, DetalleDeDeuda>> {
+  const deudas = new Map<number, DetalleDeDeuda>()
+  if (familyIds.length === 0) return deudas
 
   const periodos = await prisma.period.findMany({
+    where: {
+      OR: [
+        { year: { lt: hasta.year } },
+        { year: hasta.year, month: { lte: hasta.month } },
+      ],
+    },
     orderBy: [{ year: "desc" }, { month: "desc" }],
     select: {
+      id: true,
       label: true,
       statements: {
         where: { familyId: { in: familyIds } },
-        select: { familyId: true, balance: true },
+        select: { familyId: true, chargesTotal: true, balance: true },
       },
     },
   })
 
   for (const familyId of familyIds) {
-    let meses = 0
-    let desde = ""
-    for (const periodo of periodos) {
+    const cuenta = periodos.map((periodo): MesDeCuenta => {
       const estado = periodo.statements.find((s) => s.familyId === familyId)
-      if (!estado || Number(estado.balance) <= EPSILON) break
-      meses += 1
-      desde = periodo.label
+      return {
+        periodId: periodo.id,
+        mes: periodo.label,
+        cargos: Number(estado?.chargesTotal ?? 0),
+        saldo: Number(estado?.balance ?? 0),
+      }
+    })
+    if ((cuenta[0]?.saldo ?? 0) > EPSILON) {
+      deudas.set(familyId, repartirDeuda(cuenta))
     }
-    if (meses > 0) rachas.set(familyId, { meses, desde })
   }
-  return rachas
+  return deudas
+}
+
+/** Si la deuda trae algo de antes del mes indicado. */
+export function vieneDeAntes(deuda: DetalleDeDeuda, periodId: number) {
+  return deuda.sinMes > 0 || deuda.meses.some((m) => m.periodId !== periodId)
 }

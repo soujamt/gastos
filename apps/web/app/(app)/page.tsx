@@ -24,7 +24,7 @@ import {
 import { Stat } from "@workspace/ui/components/stat"
 import { StatusDot } from "@workspace/ui/components/status-dot"
 import { cn } from "@workspace/ui/lib/utils"
-import { rachasDeDeuda } from "@/lib/deudas"
+import { type DetalleDeDeuda, deudasPorMes, vieneDeAntes } from "@/lib/deudas"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
 import { ChargeStatus } from "@/lib/generated/prisma/enums"
 import { origenDeLaPeticion } from "@/lib/origen"
@@ -108,18 +108,19 @@ export default async function DashboardPage() {
       a.family.name.localeCompare(b.family.name)
   )
 
-  // Seguimiento de deudas (solo administración): desde qué mes debe cada
-  // familia y un recordatorio por WhatsApp con el enlace a su estado de cuenta.
-  const [rachas, origen] = isAdmin
-    ? await Promise.all([
-        rachasDeDeuda(
-          balances
-            .filter((s) => Number(s.balance) > 0.005)
-            .map((s) => s.familyId)
-        ),
-        origenDeLaPeticion(),
-      ])
-    : [new Map<number, never>(), ""]
+  // Seguimiento de deudas (solo administración): de qué meses es la deuda de
+  // cada familia y un recordatorio por WhatsApp con el enlace a su estado de
+  // cuenta.
+  const [deudas, origen] =
+    isAdmin && latestPeriod
+      ? await Promise.all([
+          deudasPorMes(
+            balances.map((s) => s.familyId),
+            latestPeriod
+          ),
+          origenDeLaPeticion(),
+        ])
+      : [new Map<number, never>(), ""]
 
   const collectionRate = totals.billed
     ? Math.min(100, Math.round((totals.paid / totals.billed) * 100))
@@ -433,14 +434,13 @@ export default async function DashboardPage() {
                 <div className="-mx-2 flex flex-col gap-1">
                   {balances.map((statement) => {
                     const balance = Number(statement.balance)
-                    const racha = rachas.get(statement.familyId)
-                    const recordatorio = racha
+                    const deuda = deudas.get(statement.familyId)
+                    const recordatorio = deuda
                       ? enlaceWhatsApp(
                           mensajeRecordatorio({
                             familia: statement.family.name,
                             saldo: balance,
-                            desde: racha.desde,
-                            meses: racha.meses,
+                            deuda,
                             periodo: latestPeriod.label,
                             enlace: `${origen}${rutaEstadoPublico(latestPeriod.id, statement.familyId)}`,
                           })
@@ -463,7 +463,7 @@ export default async function DashboardPage() {
                           >
                             {statement.family.name}
                           </Link>
-                          {racha && racha.meses > 1 ? (
+                          {deuda && vieneDeAntes(deuda, latestPeriod.id) ? (
                             <StatusDot
                               tone={
                                 statement.status === ChargeStatus.PARTIAL
@@ -479,7 +479,7 @@ export default async function DashboardPage() {
                               )}
                             >
                               <span className="text-pretty sm:truncate">
-                                Debe desde {racha.desde} · {racha.meses} meses
+                                {textoDeDeuda(deuda)}
                               </span>
                             </StatusDot>
                           ) : (
@@ -536,4 +536,14 @@ export default async function DashboardPage() {
       </section>
     </div>
   )
+}
+
+/** "Debe desde Octubre 2026 · 3 meses", contando solo lo que falta pagar. */
+function textoDeDeuda({ meses, sinMes }: DetalleDeDeuda) {
+  const primero = meses[0]?.mes
+  if (!primero) return "Debe de meses anteriores"
+  if (sinMes > 0) return `Debe desde antes de ${primero}`
+  return meses.length > 1
+    ? `Debe desde ${primero} · ${meses.length} meses`
+    : `Debe desde ${primero}`
 }

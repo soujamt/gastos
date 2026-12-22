@@ -1,3 +1,5 @@
+import type { DetalleDeDeuda } from "@/lib/deudas"
+
 /**
  * Mensajes listos para WhatsApp. Se abren con `wa.me` sin número: WhatsApp
  * pide elegir el chat (la familia o su grupo) y deja el texto escrito para
@@ -50,25 +52,31 @@ export function mensajeEstadoDeCuenta(datos: {
   return lineas.join("\n")
 }
 
-/** Recordatorio de una deuda, con desde cuándo viene y el detalle del último mes. */
+/** Recordatorio de una deuda, con lo que falta pagar de cada mes. */
 export function mensajeRecordatorio(datos: {
   familia: string
   saldo: number
-  /** Primer mes de la racha con saldo pendiente. */
-  desde: string
-  /** Meses seguidos con saldo pendiente, contando el último. */
-  meses: number
+  deuda: DetalleDeDeuda
   periodo: string
   enlace: string
 }): string {
+  const { meses, sinMes } = datos.deuda
   const monto = `*${soles.format(datos.saldo)}*`
-  return [
-    `Hola, ${datos.familia}.`,
-    datos.meses > 1
-      ? `Les recuerdo que tienen un saldo pendiente de ${monto}, que viene desde ${datos.desde}.`
-      : `Les recuerdo que tienen un saldo pendiente de ${monto} de ${datos.periodo}.`,
+  const lineas = [`Hola, ${datos.familia}.`]
+  const unico = meses.length === 1 && sinMes === 0 ? meses[0] : undefined
+  if (unico) {
+    lineas.push(
+      `Les recuerdo que tienen un saldo pendiente de ${monto} de ${unico.mes}.`
+    )
+  } else {
+    lineas.push(`Les recuerdo que tienen un saldo pendiente de ${monto}:`, "")
+    if (sinMes > 0) lineas.push(`- Deuda anterior: ${soles.format(sinMes)}`)
+    for (const m of meses) lineas.push(`- ${m.mes}: ${soles.format(m.monto)}`)
+  }
+  lineas.push(
     "",
     `Pueden ver el detalle de ${datos.periodo} aquí:`,
-    datos.enlace,
-  ].join("\n")
+    datos.enlace
+  )
+  return lineas.join("\n")
 }
