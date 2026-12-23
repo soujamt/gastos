@@ -139,8 +139,8 @@ export async function* archivosDelRespaldo({
 /** "gastos-2026-12-22" */
 export const nombreConFecha = (nombre: string) => `${nombre}-${hoyEnLima()}`
 
-export async function anotarRespaldo() {
-  const value = new Date().toISOString()
+export async function anotarRespaldo(fecha: Date) {
+  const value = fecha.toISOString()
   await prisma.appSetting.upsert({
     where: { key: CLAVE_ULTIMO_RESPALDO },
     update: { value },

@@ -17,8 +17,12 @@ export async function GET() {
   )
 }
 
-/** Queda anotado cuando ya se envió entero. */
+/**
+ * Queda anotado cuando ya se envió entero, pero con la hora en que empezó: lo
+ * que cambie mientras se descarga no va adentro.
+ */
 async function* respaldo() {
+  const inicio = new Date()
   yield* zip(archivosDelRespaldo())
-  await anotarRespaldo()
+  await anotarRespaldo(inicio)
 }
