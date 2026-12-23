@@ -43,7 +43,9 @@ const generatedDate = new Intl.DateTimeFormat("es-PE", {
 
 /**
  * El documento del estado de cuenta, igual en la vista con sesión y en el
- * enlace público: lo que se ve en pantalla es lo que sale al imprimir.
+ * enlace público: lo que se ve en pantalla es lo que sale al imprimir. En el
+ * papel va más junto y con dos pares lado a lado (medidor y consumo, saldo y
+ * cómo pagar), para que entre en una hoja.
  */
 export function DocumentoEstado({
   estado,
@@ -67,10 +69,11 @@ export function DocumentoEstado({
     status,
     deuda,
   } = estado
+  const comoPagar = balance > 0 ? datosParaPagar(estado) : null
 
   return (
-    <article className="flex flex-col gap-7 rounded-2xl border border-transparent bg-card p-6 shadow-surface sm:p-8 print:rounded-none print:border-0 print:p-0 print:shadow-none">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
+    <article className="flex flex-col gap-7 rounded-2xl border border-transparent bg-card p-6 shadow-surface sm:p-8 print:grid print:grid-cols-2 print:items-start print:gap-4 print:rounded-none print:border-0 print:p-0 print:shadow-none print:[&_td]:py-1 print:[&_th]:h-8">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5 print:col-span-2 print:pb-3">
         <div className="flex items-center gap-3">
           <BrandLogo size={40} />
           <div>
@@ -90,7 +93,7 @@ export function DocumentoEstado({
         </div>
       </header>
 
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 print:col-span-2">
         <h2 className="text-sm font-semibold">Detalle del período</h2>
         <div className="overflow-hidden rounded-xl border">
           <Table>
@@ -154,11 +157,12 @@ export function DocumentoEstado({
           medicion={medicion}
           familia={family.name}
           rutaFotos={rutaFotos}
+          className={cn(!consumo && "print:col-span-2")}
         />
       ) : null}
 
       {payments.length > 0 ? (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-3 print:order-1 print:col-span-2">
           <h2 className="text-sm font-semibold">Pagos recibidos</h2>
           <div className="overflow-hidden rounded-xl border">
             <Table>
@@ -196,7 +200,12 @@ export function DocumentoEstado({
         </section>
       ) : null}
 
-      <section className="flex flex-col gap-2 rounded-xl bg-muted/50 p-5">
+      <section
+        className={cn(
+          "flex break-inside-avoid flex-col gap-2 rounded-xl bg-muted/50 p-5 print:order-1 print:p-4",
+          !comoPagar && "print:col-span-2"
+        )}
+      >
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">Cargos del período</span>
           <span className="tabular-nums">{soles.format(chargesTotal)}</span>
@@ -235,11 +244,16 @@ export function DocumentoEstado({
         </p>
       </section>
 
-      {balance > 0 ? <CuandoYComoPagar estado={estado} /> : null}
+      {comoPagar ? <CuandoYComoPagar {...comoPagar} /> : null}
 
-      {consumo ? <ConsumoReciente {...consumo} /> : null}
+      {consumo ? (
+        <ConsumoReciente
+          {...consumo}
+          className={cn(!medicion && "print:col-span-2")}
+        />
+      ) : null}
 
-      <footer className="border-t pt-4 text-xs text-muted-foreground">
+      <footer className="border-t pt-4 text-xs text-muted-foreground print:order-1 print:col-span-2">
         Documento generado el {generatedDate.format(new Date())} · Consumo de{" "}
         {period.days} días.
       </footer>
@@ -247,18 +261,21 @@ export function DocumentoEstado({
   )
 }
 
-/** Hasta cuándo y a dónde se paga, si administración ya lo dejó escrito. */
-function CuandoYComoPagar({
-  estado: { period, comoPagar },
-}: {
-  estado: EstadoDeCuenta
-}) {
+/** Hasta cuándo y a dónde se paga; null si administración no lo ha escrito. */
+function datosParaPagar({ period, comoPagar }: EstadoDeCuenta) {
   const limite = period.dueDate
   const medios = comoPagar ? mediosDePago(comoPagar) : []
   if (!limite && medios.length === 0) return null
+  return { limite, medios, titular: comoPagar?.titular }
+}
 
+function CuandoYComoPagar({
+  limite,
+  medios,
+  titular,
+}: NonNullable<ReturnType<typeof datosParaPagar>>) {
   return (
-    <section className="flex break-inside-avoid flex-col gap-3">
+    <section className="flex break-inside-avoid flex-col gap-3 print:order-1">
       <h2 className="text-sm font-semibold">Cómo pagar</h2>
       <dl className="divide-y rounded-xl border text-sm">
         {limite ? (
@@ -278,8 +295,8 @@ function CuandoYComoPagar({
             <CopiarNumero medio={nombre} numero={numero} />
           </DatoDePago>
         ))}
-        {medios.length > 0 && comoPagar?.titular ? (
-          <DatoDePago nombre="A nombre de">{comoPagar.titular}</DatoDePago>
+        {medios.length > 0 && titular ? (
+          <DatoDePago nombre="A nombre de">{titular}</DatoDePago>
         ) : null}
       </dl>
     </section>
@@ -308,10 +325,12 @@ function Medicion({
   medicion,
   familia,
   rutaFotos,
+  className,
 }: {
   medicion: NonNullable<EstadoDeCuenta["medicion"]>
   familia: string
   rutaFotos?: string
+  className?: string
 }) {
   const { unidad, anterior, actual, marcado, deLasDemas } = medicion
   const foto = aFoto(medicion.foto, rutaFotos)
@@ -319,9 +338,11 @@ function Medicion({
     deLasDemas === null ? `Medidor de ${familia}` : "Medidor principal"
 
   return (
-    <section className="flex break-inside-avoid flex-col gap-3">
+    <section
+      className={cn("flex break-inside-avoid flex-col gap-3", className)}
+    >
       <h2 className="text-sm font-semibold">{titulo}</h2>
-      <div className="flex items-center gap-4 rounded-xl border p-3 sm:gap-6 sm:p-4">
+      <div className="flex items-center gap-4 rounded-xl border p-3 sm:gap-6 sm:p-4 print:gap-4">
         <VerFoto
           titulo={titulo}
           foto={foto}
@@ -335,7 +356,7 @@ function Medicion({
             unoptimized
             // Que ya esté cargada si se imprime apenas se abre.
             loading="eager"
-            className="h-32 w-24 object-cover sm:h-36 sm:w-28 print:h-48 print:w-auto"
+            className="h-32 w-24 object-cover sm:h-36 sm:w-28 print:h-auto print:max-h-44 print:w-auto print:max-w-33"
           />
         </VerFoto>
         <dl className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm">

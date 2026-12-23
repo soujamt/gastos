@@ -10,17 +10,21 @@ import { monthLabels } from "@/lib/labels"
 export function ConsumoReciente({
   meses,
   unidad,
+  className,
 }: {
   meses: ConsumoDeUnMes[]
   unidad: string
+  className?: string
 }) {
   const maximo = Math.max(1, ...meses.map((m) => m.kwh ?? 0))
   const actual = meses.at(-1)
 
   return (
-    <section className="flex break-inside-avoid flex-col gap-3">
+    <section
+      className={cn("flex break-inside-avoid flex-col gap-3", className)}
+    >
       <h2 className="text-sm font-semibold">Consumo de los últimos meses</h2>
-      <figure className="flex flex-col gap-4 rounded-xl border p-4 sm:p-5">
+      <figure className="flex flex-col gap-4 rounded-xl border p-4 sm:p-5 print:gap-3 print:p-4">
         <ol className="flex">
           {meses.map((mes) => {
             const nombre = monthLabels[mes.month - 1] ?? ""
@@ -36,7 +40,7 @@ export function ConsumoReciente({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "flex h-32 w-full flex-col items-center justify-end gap-1.5 border-b leading-4 tabular-nums",
+                    "flex h-32 w-full flex-col items-center justify-end gap-1.5 border-b leading-4 tabular-nums print:h-24",
                     esActual ? "font-semibold" : "text-muted-foreground"
                   )}
                 >

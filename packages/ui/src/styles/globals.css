@@ -503,6 +503,11 @@
 
 /* Impresión: papel blanco, sin degradados, sombras ni vidrio que gasten tinta. */
 @media print {
+  /* El tema la deja escrita en <html>; en oscuro, los márgenes de la hoja
+     salían negros. */
+  :root {
+    color-scheme: light !important;
+  }
   body {
     background: white !important;
     background-image: none !important;
