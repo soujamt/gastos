@@ -213,8 +213,13 @@ export function DocumentoEstado({
           <span className="tabular-nums">{soles.format(chargesTotal)}</span>
         </div>
         <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">Deuda anterior</span>
-          <span className="tabular-nums">{soles.format(carriedDebt)}</span>
+          <span className="text-muted-foreground">
+            {carriedDebt < 0 ? "A favor del mes anterior" : "Deuda anterior"}
+          </span>
+          <span className="tabular-nums">
+            {carriedDebt < 0 ? "− " : null}
+            {soles.format(Math.abs(carriedDebt))}
+          </span>
         </div>
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">Pagos recibidos</span>
@@ -229,9 +234,11 @@ export function DocumentoEstado({
           </div>
         ) : null}
         <div className="mt-2 flex items-baseline justify-between border-t pt-3">
-          <span className="font-semibold">Saldo a pagar</span>
+          <span className="font-semibold">
+            {balance < 0 ? "Saldo a favor" : "Saldo a pagar"}
+          </span>
           <span className="text-2xl font-semibold tracking-[-0.03em] tabular-nums">
-            {soles.format(balance)}
+            {soles.format(Math.abs(balance))}
           </span>
         </div>
         {sigueEn && balance !== 0 ? (

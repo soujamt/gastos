@@ -1,10 +1,12 @@
 import { deudasQueNoCuadran } from "@/lib/deudas"
 import { type Envio, envioDe } from "@/lib/envios"
+import { familiasDelMes } from "@/lib/familias-del-mes"
 import { diasHasta, mesEnLima, ZONA_HORARIA } from "@/lib/fechas"
 import { lugarDeFamilia } from "@/lib/fotos"
 import { PeriodStatus, ServiceType } from "@/lib/generated/prisma/enums"
 import { previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
+import { repartoPorMedidor } from "@/lib/prorrateo"
 import { ultimoRespaldo } from "@/lib/respaldo"
 
 const soles = new Intl.NumberFormat("es-PE", {
@@ -85,11 +87,7 @@ export async function pasosDelMes(
       orderBy: { id: "asc" },
       select: { id: true, name: true, type: true },
     }),
-    prisma.family.findMany({
-      where: { active: true },
-      orderBy: [{ order: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, hasSubmeter: true },
-    }),
+    familiasDelMes(periodId),
     prisma.photo.findMany({ where: { periodId }, select: { slot: true } }),
     prisma.bill.findFirst({
       where: { periodId },
@@ -121,8 +119,10 @@ export async function pasosDelMes(
   ])
 
   // Fotos, recibo y lecturas del servicio medido.
-  const medidas = familias.filter((f) => f.hasSubmeter)
-  const mide = servicios.some((s) => s.type === ServiceType.METERED)
+  const luz = servicios.find((s) => s.type === ServiceType.METERED)
+  const medidas = luz
+    ? repartoPorMedidor(familias, luz.id).conMedidor.filter((f) => !f.opcional)
+    : []
   const subidas = new Set(fotos.map((f) => f.slot))
   const esperadas = [
     { slot: "principal", nombre: "el medidor principal" },
@@ -177,7 +177,7 @@ export async function pasosDelMes(
 
   const cerrado = periodo.status === PeriodStatus.CLOSED
   const delMes = [
-    ...(mide ? [pasoFotos, pasoLecturas] : []),
+    ...(luz ? [pasoFotos, pasoLecturas] : []),
     ...(otros.length > 0 ? [pasoCargos] : []),
   ]
   // Sin fotos se puede cobrar igual; sin recibo o sin cargos, no.

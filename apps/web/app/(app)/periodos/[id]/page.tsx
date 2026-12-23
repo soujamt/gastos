@@ -31,16 +31,18 @@ import { constanciasDePago } from "@/lib/constancias"
 import { deudasQueNoCuadran, leerCuentas, vistosDesdeHoy } from "@/lib/deudas"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
 import { envioDe } from "@/lib/envios"
+import { familiasDelMes, otrosServiciosDelMes } from "@/lib/familias-del-mes"
 import { diaDeCalendario, ZONA_HORARIA } from "@/lib/fechas"
 import { aFoto, CAMPOS_DE_FOTO } from "@/lib/fotos"
-import { ServiceType } from "@/lib/generated/prisma/enums"
+import { PeriodStatus, ServiceType } from "@/lib/generated/prisma/enums"
 import { paymentMethodLabels } from "@/lib/labels"
 import { lecturasPrevias, medidorPrevio } from "@/lib/lecturas"
 import { origenDeLaPeticion } from "@/lib/origen"
 import { familiasQuePagan, pagoInicial } from "@/lib/pagos"
 import { previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
-import { roundToStep } from "@/lib/prorrateo"
+import { repartoPorMedidor, roundToStep } from "@/lib/prorrateo"
+import { mesesQueSiguen } from "@/lib/reparto-de-luz"
 import { requireAdminPage } from "@/lib/viewer"
 import { enlaceWhatsApp, mensajeEstadoDeCuenta } from "@/lib/whatsapp"
 
@@ -57,7 +59,7 @@ import {
   pullPreviousBalances,
   saveElectricity,
   saveOtherCharges,
-  togglePeriodStatus,
+  setPeriodStatus,
   updatePeriod,
 } from "../actions"
 import { PeriodForm } from "../period-form"
@@ -131,16 +133,8 @@ export default async function PeriodoWorkspacePage({
         where: { type: ServiceType.METERED, active: true },
         orderBy: { id: "asc" },
       }),
-      prisma.service.findMany({
-        where: { active: true, type: { not: ServiceType.METERED } },
-        orderBy: { name: "asc" },
-        select: { id: true, name: true, type: true },
-      }),
-      prisma.family.findMany({
-        where: { active: true },
-        orderBy: [{ order: "asc" }, { name: "asc" }],
-        select: { id: true, name: true, hasSubmeter: true },
-      }),
+      otrosServiciosDelMes(periodId),
+      familiasDelMes(periodId),
       prisma.statement.findMany({
         where: { periodId },
         include: { family: { select: { name: true, order: true } } },
@@ -217,20 +211,22 @@ export default async function PeriodoWorkspacePage({
     }
   }
 
-  const isOpen = period.status === "OPEN"
+  const isOpen = period.status === PeriodStatus.OPEN
   const previous = await previousPeriodOf(period.year, period.month)
   // La lectura anterior sigue a la última de cada medidor. Se precarga en los
   // meses abiertos; uno cerrado muestra solo lo que tiene guardado.
-  const [previas, previousMeter, previousStatements] = await Promise.all([
-    service ? lecturasPrevias(service.id, period) : new Map<number, never>(),
-    service ? medidorPrevio(service.id, period) : null,
-    previous
-      ? prisma.statement.findMany({
-          where: { periodId: previous.id },
-          select: { familyId: true, balance: true },
-        })
-      : [],
-  ])
+  const [previas, previousMeter, siguen, previousStatements] =
+    await Promise.all([
+      service ? lecturasPrevias(service.id, period) : new Map<number, never>(),
+      service ? medidorPrevio(service.id, period) : null,
+      service && isOpen ? mesesQueSiguen(service.id, period) : [],
+      previous
+        ? prisma.statement.findMany({
+            where: { periodId: previous.id },
+            select: { familyId: true, balance: true },
+          })
+        : [],
+    ])
   if (isOpen) {
     for (const [familyId, previa] of previas) {
       readingsInitial[familyId] ??= {
@@ -261,17 +257,19 @@ export default async function PeriodoWorkspacePage({
   }
 
   // Lo que se cobra por familia se redondea a soles enteros (igual que el
-  // saldo), para que los KPIs cuadren: Total a cobrar = Pagado + Pendiente.
+  // saldo), para que los KPIs cuadren: Total a cobrar = Pagado + Pendiente. Lo
+  // que una pagó de más no baja lo que deben las otras: va aparte.
   const totals = statements.reduce(
     (acc, s) => {
       acc.porCobrar += roundToStep(
         Number(s.carriedDebt) + Number(s.chargesTotal)
       )
       acc.pagado += Number(s.paymentsTotal) + s.pagadoDespues
-      acc.pendiente += s.balance
+      acc.pendiente += Math.max(0, s.balance)
+      acc.aFavor += Math.max(0, -s.balance)
       return acc
     },
-    { porCobrar: 0, pagado: 0, pendiente: 0 }
+    { porCobrar: 0, pagado: 0, pendiente: 0, aFavor: 0 }
   )
 
   const pagadoPct =
@@ -364,7 +362,13 @@ export default async function PeriodoWorkspacePage({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <form action={togglePeriodStatus.bind(null, periodId)}>
+          <form
+            action={setPeriodStatus.bind(
+              null,
+              periodId,
+              isOpen ? PeriodStatus.CLOSED : PeriodStatus.OPEN
+            )}
+          >
             <Button type="submit" variant="outline" size="sm">
               {isOpen ? "Cerrar período" : "Reabrir período"}
             </Button>
@@ -408,6 +412,11 @@ export default async function PeriodoWorkspacePage({
         <ResumenDato
           etiqueta="Pendiente"
           valor={soles.format(totals.pendiente)}
+          nota={
+            totals.aFavor > 0
+              ? `${soles.format(totals.aFavor)} a favor`
+              : undefined
+          }
         />
         <ResumenDato etiqueta="Total kWh" valor={bill?.totalKwh ?? "—"} />
       </dl>
@@ -432,7 +441,13 @@ export default async function PeriodoWorkspacePage({
           label="Pendiente"
           value={soles.format(totals.pendiente)}
           icon={IconoReloj}
-          hint={totals.pendiente > 0 ? "Por conciliar" : "Todo conciliado"}
+          hint={
+            totals.aFavor > 0
+              ? `Aparte, hay ${soles.format(totals.aFavor)} a favor`
+              : totals.pendiente > 0
+                ? "Por conciliar"
+                : "Todo conciliado"
+          }
         />
         <Stat
           label="Total kWh"
@@ -462,11 +477,12 @@ export default async function PeriodoWorkspacePage({
                 action={saveElectricity.bind(null, periodId)}
                 periodId={periodId}
                 serviceId={service.id}
-                families={families}
+                {...repartoPorMedidor(families, service.id)}
                 initial={initial}
                 fotos={fotos}
                 previousReadings={Object.fromEntries(previas)}
                 previousMeter={previousMeter}
+                siguen={siguen}
                 cerrado={!isOpen}
               />
             ) : (
@@ -564,7 +580,7 @@ export default async function PeriodoWorkspacePage({
                               <EstadoDeEnvio cuenta={s} />
                             </>
                           }
-                          value={soles.format(s.balance)}
+                          value={saldoDe(s)}
                           valueMeta={
                             <ChargeStatusDot
                               status={s.status}
@@ -626,7 +642,7 @@ export default async function PeriodoWorkspacePage({
                                 />
                               </TableCell>
                               <TableCell className="text-right font-medium tabular-nums">
-                                {soles.format(s.balance)}
+                                {saldoDe(s)}
                               </TableCell>
                               <TableCell>
                                 <ChargeStatusDot status={s.status} />
@@ -756,6 +772,13 @@ export default async function PeriodoWorkspacePage({
       )}
     </div>
   )
+}
+
+/** Lo que falta pagar o, si pagó de más, cuánto tiene a favor. */
+function saldoDe({ balance }: { balance: number }) {
+  return balance < 0
+    ? `${soles.format(-balance)} a favor`
+    : soles.format(balance)
 }
 
 /** Enviar por WhatsApp y abrir el estado de cuenta imprimible de una familia. */

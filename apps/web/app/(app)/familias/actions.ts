@@ -26,6 +26,25 @@ function parse(formData: FormData) {
   })
 }
 
+/**
+ * Por qué no puede quedar sin sub-medidor, o null si puede. Lo que queda del
+ * medidor principal es de una sola familia: con dos no se sabría cuánto le toca
+ * a cada una, y una se quedaría sin pagar.
+ */
+async function motivoSinMedidor(
+  { hasSubmeter, active }: z.infer<typeof schema>,
+  id = 0
+) {
+  if (hasSubmeter || !active) return null
+  const otra = await prisma.family.findFirst({
+    where: { active: true, hasSubmeter: false, id: { not: id } },
+    select: { name: true },
+  })
+  return otra
+    ? `Solo una familia puede absorber el consumo restante, y ya lo hace ${otra.name}. Marca “Tiene sub-medidor” o desactiva antes a ${otra.name}.`
+    : null
+}
+
 export async function createFamily(
   _prev: FormState,
   formData: FormData
@@ -40,6 +59,8 @@ export async function createFamily(
     where: { name: parsed.data.name },
   })
   if (exists) return { error: "Ya existe una familia con ese nombre" }
+  const motivo = await motivoSinMedidor(parsed.data)
+  if (motivo) return { error: motivo }
 
   await prisma.family.create({ data: parsed.data })
   await flash("success", "Familia creada", parsed.data.name)
@@ -62,6 +83,8 @@ export async function updateFamily(
     where: { name: parsed.data.name, NOT: { id } },
   })
   if (clash) return { error: "Ya existe una familia con ese nombre" }
+  const motivo = await motivoSinMedidor(parsed.data, id)
+  if (motivo) return { error: motivo }
 
   await prisma.family.update({ where: { id }, data: parsed.data })
   await flash("success", "Cambios guardados", parsed.data.name)

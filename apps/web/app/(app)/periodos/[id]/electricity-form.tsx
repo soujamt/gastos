@@ -22,9 +22,11 @@ import { cn } from "@workspace/ui/lib/utils"
 import { useFormulario } from "@/hooks/use-formulario"
 import { type Foto, type LugarDeFoto, lugarDeFamilia } from "@/lib/fotos"
 import type { LecturaPrevia } from "@/lib/lecturas"
-import { computeShares, restoKwh } from "@/lib/prorrateo"
+import { computeShares, consumos } from "@/lib/prorrateo"
+import type { MesQueSigue } from "@/lib/reparto-de-luz"
 
 import type { ElectricityState, saveElectricity } from "../actions"
+import { Aclaracion } from "./aclaracion"
 import { FotoMedicion } from "./foto-medicion"
 import {
   campoTabla,
@@ -34,7 +36,11 @@ import {
   soloLectura,
 } from "./tarjetas-movil"
 
-type FamilyRow = { id: number; name: string; hasSubmeter: boolean }
+type FamilyRow = { id: number; name: string; active: boolean }
+type FamiliaConMedidor = FamilyRow & {
+  /** Se agregó con el mes ya calculado: entra solo si se anota su lectura. */
+  opcional: boolean
+}
 
 type ReadingState = Record<number, { previous: string; current: string }>
 
@@ -170,15 +176,30 @@ function AvisoLectura({
   )
 }
 
+/** Qué pasa en el mes que sigue si aquí se corrige una lectura. */
+function avisoDelSiguiente(siguen: MesQueSigue[]) {
+  if (siguen.length === 0) return null
+  const nombres = (meses: MesQueSigue[]) =>
+    listFormat.format(meses.map((m) => m.label))
+  const cerrados = siguen.filter((m) => m.cerrado)
+  return `Las lecturas actuales son el punto de partida de ${nombres(siguen)}: ${
+    cerrados.length > 0
+      ? `para corregir una hay que reabrir también ${nombres(cerrados)}`
+      : "si corriges una, su luz también se recalcula"
+  }.`
+}
+
 export function ElectricityForm({
   action,
   periodId,
   serviceId,
-  families,
+  conMedidor: submetered,
+  resto,
   initial,
   fotos,
   previousReadings,
   previousMeter,
+  siguen,
   cerrado,
 }: {
   action: (
@@ -187,20 +208,21 @@ export function ElectricityForm({
   ) => ReturnType<typeof saveElectricity>
   periodId: number
   serviceId: number
-  families: FamilyRow[]
+  conMedidor: FamiliaConMedidor[]
+  /** La que paga lo que queda del medidor principal. */
+  resto?: FamilyRow
   initial: ElectricityInitial
   fotos: FotosDelMes
   /** familyId -> lectura actual del último mes con lectura de esa familia. */
   previousReadings: Record<number, LecturaPrevia>
   /** Lectura actual del medidor principal en el mes previo. */
   previousMeter: PreviousMeter | null
+  /** Los meses posteriores que empiezan en las lecturas de este. */
+  siguen: MesQueSigue[]
   /** El mes está cerrado: todo se ve y nada se cambia. */
   cerrado: boolean
 }) {
   const [state, formulario, pending] = useFormulario(action, undefined)
-
-  const submetered = families.filter((f) => f.hasSubmeter)
-  const resto = families.find((f) => !f.hasSubmeter)
 
   const [totalAmount, setTotalAmount] = useState(initial.totalAmount)
   const [billedKwh, setBilledKwh] = useState(initial.billedKwh)
@@ -379,26 +401,22 @@ export function ElectricityForm({
       ? diasEntre(previousMeter.date, readingDate)
       : null
 
-  const submeteredKwh = submetered.reduce((sum, f) => {
+  const medidas = submetered.map((f) => {
     const r = readings[f.id] ?? { previous: "", current: "" }
-    return sum + Math.max(0, num(r.current) - num(r.previous))
-  }, 0)
+    // Sin la anterior todavía no hay consumo: un medidor nuevo no empieza en 0.
+    const kwh = r.previous.trim() === "" ? 0 : num(r.current) - num(r.previous)
+    return { id: f.id, kwh: Math.max(0, kwh) }
+  })
+  const submeteredKwh = medidas.reduce((sum, m) => sum + m.kwh, 0)
 
-  const restoConsumption = resto ? restoKwh(meterKwh, submeteredKwh) : 0
-
-  const shareInput = [
-    ...submetered.map((f) => {
-      const r = readings[f.id] ?? { previous: "", current: "" }
-      return { id: f.id, kwh: Math.max(0, num(r.current) - num(r.previous)) }
-    }),
-    ...(resto ? [{ id: resto.id, kwh: restoConsumption }] : []),
-  ]
-
-  const { totalKwh, shares } = computeShares(num(totalAmount), shareInput)
+  const { totalKwh, shares } = computeShares(
+    num(totalAmount),
+    consumos(medidas, resto?.id, meterKwh)
+  )
   const shareById = new Map(shares.map((s) => [s.id, s]))
   const restoShare = resto ? shareById.get(resto.id) : undefined
+  const restoConsumption = restoShare?.kwh ?? 0
   const restoPct = restoShare ? (restoShare.percentage * 100).toFixed(1) : "0.0"
-  const nameById = new Map(families.map((f) => [f.id, f.name]))
 
   // Los montos se redondean a soles enteros, así que lo repartido puede diferir
   // unos céntimos del recibo. Se muestra en vez de esconderlo.
@@ -424,6 +442,12 @@ export function ElectricityForm({
             .flatMap((medidor) => previaDe(medidor)?.label ?? [])
         ),
       ]
+  const notas = [
+    mesesPrevios.length > 0
+      ? `La lectura anterior viene fija de ${listFormat.format(mesesPrevios)}. Si hay que corregirla, abre su candado.`
+      : null,
+    avisoDelSiguiente(siguen),
+  ].filter(Boolean)
   // En un mes cerrado sin fotos, la columna no diría nada.
   const conFotos =
     !cerrado || submetered.some((f) => fotos[lugarDeFamilia(f.id)])
@@ -568,10 +592,9 @@ export function ElectricityForm({
         ) : null}
       </section>
 
-      {mesesPrevios.length > 0 ? (
+      {notas.length > 0 ? (
         <p className="-mb-3 text-xs text-pretty text-muted-foreground">
-          La lectura anterior viene fija de {listFormat.format(mesesPrevios)}.
-          Si hay que corregirla, abre su candado.
+          {notas.join(" ")}
         </p>
       ) : null}
 
@@ -612,6 +635,10 @@ export function ElectricityForm({
                   <TableRow className={cn(filaTarjeta, nota && "border-b-0")}>
                     <TableCell className="font-medium max-sm:p-0">
                       {fam.name}
+                      {fam.active ? null : <Aclaracion>inactiva</Aclaracion>}
+                      {fam.opcional ? (
+                        <Aclaracion>no entró en este mes</Aclaracion>
+                      ) : null}
                       <span className="block text-xs font-normal text-muted-foreground tabular-nums sm:hidden">
                         {kwh} kWh · {pct}%
                       </span>
@@ -705,9 +732,9 @@ export function ElectricityForm({
               <TableRow className={cn(filaTarjeta, "bg-muted/30")}>
                 <TableCell className="font-medium max-sm:p-0">
                   {resto.name}
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    (resto)
-                  </span>
+                  <Aclaracion>
+                    {resto.active ? "resto" : "resto, inactiva"}
+                  </Aclaracion>
                   <span className="block text-xs font-normal text-muted-foreground tabular-nums sm:hidden">
                     {restoConsumption} kWh · {restoPct}% · lo que queda del
                     medidor
@@ -789,7 +816,7 @@ export function ElectricityForm({
       {resto && !meterKwh ? (
         <p className="text-sm text-muted-foreground">
           Ingresa las lecturas del medidor principal, o su consumo, para
-          calcular lo que le toca a {nameById.get(resto.id)}.
+          calcular lo que le toca a {resto.name}.
         </p>
       ) : null}
 

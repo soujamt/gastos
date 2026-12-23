@@ -128,3 +128,65 @@ export function splitEqually(
 export function restoKwh(totalMeterKwh: number, submeteredKwh: number) {
   return Math.max(0, totalMeterKwh - submeteredKwh)
 }
+
+/**
+ * El consumo de cada familia: el de su medidor y, en la familia resto, lo que
+ * queda del principal.
+ */
+export function consumos(
+  medidas: ShareInput[],
+  restoId: number | undefined,
+  totalMeterKwh: number
+): ShareInput[] {
+  if (restoId === undefined) return medidas
+  const medido = medidas.reduce((sum, m) => sum + m.kwh, 0)
+  return [...medidas, { id: restoId, kwh: restoKwh(totalMeterKwh, medido) }]
+}
+
+/** Una familia en un mes, con los servicios que ya tiene cargados en él. */
+type FamiliaDelMes = {
+  id: number
+  active: boolean
+  charges: { serviceId: number }[]
+}
+
+function tieneCargo(familia: FamiliaDelMes, serviceId: number) {
+  return familia.charges.some((c) => c.serviceId === serviceId)
+}
+
+/**
+ * Quiénes se reparten un servicio en un mes: las familias activas y las que ya
+ * tienen ese cargo. Desactivar una la saca de los meses nuevos, no de uno que
+ * ya se calculó con ella: al guardarlo otra vez, las demás pagarían también su
+ * parte y se cobraría más que el recibo.
+ */
+export function quienesReparten<F extends FamiliaDelMes>(
+  familias: F[],
+  serviceId: number
+): F[] {
+  return familias.filter((f) => f.active || tieneCargo(f, serviceId))
+}
+
+/**
+ * Lo mismo para un servicio medido: las que tienen medidor y la que paga el
+ * resto. Si en el mes ya hubo una y después se activó otra, sigue la primera.
+ *
+ * `opcional`: se agregó cuando el mes ya estaba calculado sin ella. Entra si se
+ * anota su lectura; si no, el mes se puede corregir igual.
+ */
+export function repartoPorMedidor<
+  F extends FamiliaDelMes & { hasSubmeter: boolean },
+>(familias: F[], serviceId: number) {
+  const entran = quienesReparten(familias, serviceId)
+  const calculado = entran.some((f) => tieneCargo(f, serviceId))
+  const sinMedidor = entran.filter((f) => !f.hasSubmeter)
+  return {
+    conMedidor: entran
+      .filter((f) => f.hasSubmeter)
+      .map((f) => ({
+        ...f,
+        opcional: calculado && !tieneCargo(f, serviceId),
+      })),
+    resto: sinMedidor.find((f) => tieneCargo(f, serviceId)) ?? sinMedidor[0],
+  }
+}

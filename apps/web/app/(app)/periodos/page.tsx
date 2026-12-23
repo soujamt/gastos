@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { diaDeCalendario } from "@/lib/fechas"
+import { PeriodStatus } from "@/lib/generated/prisma/enums"
 import { periodStatusLabels } from "@/lib/labels"
 import { carryOverPreview, suggestNextPeriod } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
@@ -28,7 +29,7 @@ import { PageHeader } from "../_components/page-header"
 import {
   createPeriod,
   deletePeriod,
-  togglePeriodStatus,
+  setPeriodStatus,
   updatePeriod,
 } from "./actions"
 import { PeriodForm } from "./period-form"
@@ -167,7 +168,13 @@ export default async function PeriodosPage() {
                           </form>
                         </>
                       ) : (
-                        <form action={togglePeriodStatus.bind(null, period.id)}>
+                        <form
+                          action={setPeriodStatus.bind(
+                            null,
+                            period.id,
+                            PeriodStatus.OPEN
+                          )}
+                        >
                           <Button
                             type="submit"
                             variant="ghost"
