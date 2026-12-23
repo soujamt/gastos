@@ -58,6 +58,14 @@ export function diaDeCalendario(fecha?: Date | null): string {
   return fecha ? fecha.toISOString().slice(0, 10) : ""
 }
 
+/** Los días de un año, para filtrar fechas del calendario ya guardadas. */
+export function enElAnio(anio: number) {
+  return {
+    gte: new Date(Date.UTC(anio, 0, 1)),
+    lt: new Date(Date.UTC(anio + 1, 0, 1)),
+  }
+}
+
 /** El mismo día del mes siguiente o, si ese mes es más corto, su último día. */
 export function unMesDespues(fecha: Date): Date {
   const anio = fecha.getUTCFullYear()

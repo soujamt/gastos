@@ -17,10 +17,11 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { leerCuentas, vistosDesdeHoy } from "@/lib/deudas"
+import { enElAnio } from "@/lib/fechas"
 import { ServiceType } from "@/lib/generated/prisma/enums"
 import { monthLabels } from "@/lib/labels"
 import { prisma } from "@/lib/prisma"
-import { getViewer } from "@/lib/viewer"
+import { familyFilter, getViewer } from "@/lib/viewer"
 
 import { ChargeStatusDot } from "../_components/charge-status"
 import { FilterChips } from "../_components/filter-chips"
@@ -87,18 +88,10 @@ export default async function ReportesPage({
       },
     }),
     prisma.family.findMany({
-      where: { active: true },
       orderBy: [{ order: "asc" }, { name: "asc" }],
-      select: { id: true, name: true },
+      select: { id: true, name: true, active: true },
     }),
   ])
-
-  // Rol FAMILY: el reporte se reduce a su propia familia.
-  const families =
-    familyScope === null
-      ? allFamilies
-      : allFamilies.filter((f) => f.id === familyScope)
-  const visibleFamilyIds = new Set(families.map((f) => f.id))
 
   if (periods.length === 0) {
     return (
@@ -117,12 +110,6 @@ export default async function ReportesPage({
     )
   }
 
-  const series: ChartSeries[] = families.map((f, i) => ({
-    key: String(f.id),
-    name: f.name,
-    color: palette[i % palette.length] ?? palette[0]!,
-  }))
-
   // Los reportes son por año: los gráficos rotulan solo el mes ("Ene"), así
   // que mezclar años juntaría enero de 2026 con enero de 2027. Por defecto, el
   // último año con períodos.
@@ -137,6 +124,23 @@ export default async function ReportesPage({
     href: `/reportes?anio=${y}`,
     active: y === year,
     count: periods.filter((p) => p.year === y).length,
+  }))
+
+  // Las activas y la que se desactivó pero tuvo cuenta en el año: sin ella los
+  // totales no cuadrarían. Con el rol FAMILY, solo la suya.
+  const conCuenta = new Set(
+    periodsOfYear.flatMap((p) => p.statements.map((st) => st.familyId))
+  )
+  const families = allFamilies.filter((f) =>
+    familyScope === null
+      ? f.active || conCuenta.has(f.id)
+      : f.id === familyScope
+  )
+  const visibleFamilyIds = new Set(families.map((f) => f.id))
+  const series: ChartSeries[] = families.map((f) => ({
+    key: String(f.id),
+    name: f.name,
+    color: palette[allFamilies.indexOf(f) % palette.length] ?? palette[0]!,
   }))
 
   // Consumo (kWh) por familia y recibo de luz, por período
@@ -200,14 +204,14 @@ export default async function ReportesPage({
         .reduce((s, c) => s + Number(c.amount), 0),
     0
   )
-  const totalPaid = periodsOfYear.reduce(
-    (sum, p) =>
-      sum +
-      p.statements
-        .filter((st) => visibleFamilyIds.has(st.familyId))
-        .reduce((s, st) => s + Number(st.paymentsTotal), 0),
-    0
-  )
+  // Por el día en que se pagó, como en Pagos: lo que llega en enero por
+  // diciembre es de este año, no del anterior.
+  const {
+    _sum: { amount: totalPaid },
+  } = await prisma.payment.aggregate({
+    where: { ...familyFilter(familyScope), paidAt: enElAnio(year) },
+    _sum: { amount: true },
+  })
   // El último mes del año elegido; se compara con el mes anterior aunque sea
   // de otro año (enero contra diciembre).
   const latest = periodsOfYear[periodsOfYear.length - 1]
@@ -283,7 +287,7 @@ export default async function ReportesPage({
     },
     {
       label: `Cobrado en ${year}`,
-      value: soles.format(totalPaid),
+      value: soles.format(Number(totalPaid ?? 0)),
       icon: IconoDinero,
       hint: "Suma de los abonos del año",
     },
