@@ -158,7 +158,7 @@ async function medicionDe(
       select: { meterPrev: true, meterCurr: true, totalKwh: true },
     }),
     prisma.reading.aggregate({
-      where: { periodId, serviceId },
+      where: { periodId, serviceId, familyId: { not: familia.id } },
       _sum: { kwh: true },
     }),
   ])

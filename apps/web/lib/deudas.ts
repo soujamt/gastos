@@ -190,6 +190,26 @@ export function vistosDesdeHoy<E extends Estado>(
   })
 }
 
+/**
+ * Lo que falta cobrar hoy: en total y de los cargos de cada mes. La deuda que
+ * un mes arrastra cuenta en el mes del que viene, así los meses suman el total.
+ * Una deuda anotada a mano no es de ningún mes y solo está en el total.
+ */
+export async function porCobrar() {
+  const porMes = new Map<number, number>()
+  let total = 0
+  for (const cuenta of (await leerCuentas()).values()) {
+    total += Math.max(0, cuenta[0]?.saldo ?? 0)
+    for (const { periodId } of cuenta) {
+      const suyo = saldoDeHoy(cuenta, periodId)?.deuda.meses.find(
+        (m) => m.periodId === periodId
+      )
+      if (suyo) porMes.set(periodId, (porMes.get(periodId) ?? 0) + suyo.monto)
+    }
+  }
+  return { total, porMes }
+}
+
 /** De qué meses es la deuda de cada familia en un mes. Solo incluye a quien debe. */
 export async function deudasPorMes(
   familyIds: number[],

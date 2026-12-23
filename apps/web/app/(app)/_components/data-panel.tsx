@@ -12,6 +12,9 @@ export type PanelMeta = {
 /**
  * Contenedor de listados: tarjeta con una barra de resumen arriba y la tabla
  * (o el contenido) debajo. Unifica el patrón que se repetía en cada módulo.
+ *
+ * Es un `@container`: de su ancho depende si adentro va la tabla o la lista
+ * (ver mobile-list.tsx).
  */
 export function DataPanel({
   meta,
@@ -27,7 +30,7 @@ export function DataPanel({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-2xl border border-transparent glass",
+        "@container overflow-hidden rounded-2xl border border-transparent glass",
         className
       )}
     >

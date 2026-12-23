@@ -90,22 +90,35 @@ async function syncNextCarriedDebt(
   const next = await nextPeriodOf(period.year, period.month)
   if (!next) return
 
-  const nextStatement = await prisma.statement.findUnique({
-    where: { periodId_familyId: { periodId: next.id, familyId } },
-  })
-  if (
-    !nextStatement ||
-    Math.abs(Number(nextStatement.carriedDebt) - oldBalance) > EPSILON
-  ) {
-    return
-  }
+  const where = { periodId_familyId: { periodId: next.id, familyId } }
+  const nextStatement = await prisma.statement.findUnique({ where })
+  // Sin cuenta en ese mes es como empezarlo sin deber nada.
+  const carried = Number(nextStatement?.carriedDebt ?? 0)
+  if (Math.abs(carried - oldBalance) > EPSILON) return
 
-  await prisma.statement.update({
-    where: { id: nextStatement.id },
-    data: { carriedDebt: newBalance },
+  await prisma.statement.upsert({
+    where,
+    update: { carriedDebt: newBalance },
+    create: { periodId: next.id, familyId, carriedDebt: newBalance },
   })
   // Sigue la cadena: el saldo del mes siguiente también cambió.
   await recomputeStatement(next.id, familyId)
+}
+
+/**
+ * Para borrar un mes: lo que cobraba deja de deberse, así que el siguiente pasa
+ * a empezar con la deuda con que empezaba este.
+ */
+export async function soltarDelSiguiente(periodId: number) {
+  const statements = await prisma.statement.findMany({ where: { periodId } })
+  for (const st of statements) {
+    await syncNextCarriedDebt(
+      periodId,
+      st.familyId,
+      Number(st.balance),
+      Number(st.carriedDebt)
+    )
+  }
 }
 
 /**
@@ -113,11 +126,26 @@ async function syncNextCarriedDebt(
  * recalcula sus estados de cuenta. Devuelve el saldo pendiente que se llevó.
  */
 export async function carryBalances(fromPeriodId: number, toPeriodId: number) {
-  const statements = await prisma.statement.findMany({
-    where: { periodId: fromPeriodId },
-  })
+  const [statements, yaTienen] = await Promise.all([
+    prisma.statement.findMany({
+      where: { periodId: fromPeriodId },
+      include: { family: { select: { active: true } } },
+    }),
+    prisma.statement.findMany({
+      where: { periodId: toPeriodId },
+      select: { familyId: true },
+    }),
+  ])
   for (const st of statements) {
     const carriedDebt = Number(st.balance)
+    // La que ya no está activa y no debe nada no empieza otra cuenta.
+    if (
+      !st.family.active &&
+      Math.abs(carriedDebt) <= EPSILON &&
+      !yaTienen.some((s) => s.familyId === st.familyId)
+    ) {
+      continue
+    }
     await prisma.statement.upsert({
       where: {
         periodId_familyId: { periodId: toPeriodId, familyId: st.familyId },
@@ -135,19 +163,18 @@ export async function carryBalances(fromPeriodId: number, toPeriodId: number) {
 
 /** Recalcula los estados de cuenta de todas las familias del período. */
 export async function recomputeAllStatements(periodId: number) {
-  const [families, charged] = await Promise.all([
-    prisma.family.findMany({ where: { active: true }, select: { id: true } }),
-    prisma.charge.findMany({
-      where: { periodId },
-      select: { familyId: true },
-      distinct: ["familyId"],
-    }),
-  ])
-  const ids = new Set<number>([
-    ...families.map((f) => f.id),
-    ...charged.map((c) => c.familyId),
-  ])
-  for (const id of ids) {
+  const families = await prisma.family.findMany({
+    where: {
+      OR: [
+        { active: true },
+        { charges: { some: { periodId } } },
+        // La que se quedó sin cargos también cambia: ya no los debe.
+        { statements: { some: { periodId } } },
+      ],
+    },
+    select: { id: true },
+  })
+  for (const { id } of families) {
     await recomputeStatement(periodId, id)
   }
 }

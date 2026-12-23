@@ -216,7 +216,7 @@ export default async function LecturasPage({
                 },
               ]}
             >
-              <MobileList>
+              <MobileList className="@3xl:hidden">
                 {readings.map((r) => (
                   <MobileListItem
                     key={r.id}
@@ -239,7 +239,7 @@ export default async function LecturasPage({
                   />
                 ))}
               </MobileList>
-              <div className="hidden sm:block">
+              <div className="hidden @3xl:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -300,7 +300,7 @@ export default async function LecturasPage({
             <DataPanel
               meta={[{ icon: IconoServicios, label: "Medidor principal" }]}
             >
-              <MobileList>
+              <MobileList className="@3xl:hidden">
                 {meterBills.map((b) => (
                   <MobileListItem
                     key={b.id}
@@ -321,7 +321,7 @@ export default async function LecturasPage({
                   />
                 ))}
               </MobileList>
-              <div className="hidden sm:block">
+              <div className="hidden @3xl:block">
                 <Table>
                   <TableHeader>
                     <TableRow>

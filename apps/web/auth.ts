@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto"
+import { cache } from "react"
 import bcrypt from "bcryptjs"
-import NextAuth, { type NextAuthResult } from "next-auth"
+import NextAuth, { type NextAuthResult, type Session } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import { z } from "zod"
 
-import { Role } from "@/lib/generated/prisma/enums"
 import { prisma } from "@/lib/prisma"
 
 /** Fallos seguidos que bloquean el correo, y por cuánto tiempo. */
@@ -27,6 +28,15 @@ const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1),
 })
+
+/**
+ * De qué contraseña es una sesión, sin guardar la contraseña ni su hash. Al
+ * cambiarla deja de coincidir, y así se cierran las que se abrieron con la
+ * anterior.
+ */
+function huellaDe(passwordHash: string) {
+  return createHash("sha256").update(passwordHash).digest("base64url")
+}
 
 const nextAuth = NextAuth({
   session: { strategy: "jwt" },
@@ -66,49 +76,89 @@ const nextAuth = NextAuth({
         if (!valid || !user) return null
 
         // Al entrar bien se limpia el historial de fallos del correo.
-        await prisma.loginAttempt.deleteMany({ where: { email, success: false } })
+        await prisma.loginAttempt.deleteMany({
+          where: { email, success: false },
+        })
 
         // 3) Re-hash progresivo: si la clave quedó guardada con un coste menor
         // al actual, se regenera aprovechando que aquí sí tenemos el texto
         // plano. Así los hashes antiguos se endurecen solos y, de paso, el
         // tiempo de comparación iguala al del hash señuelo.
-        if (bcrypt.getRounds(user.passwordHash) < BCRYPT_ROUNDS) {
+        let { passwordHash } = user
+        if (bcrypt.getRounds(passwordHash) < BCRYPT_ROUNDS) {
+          passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS)
           await prisma.user.update({
             where: { id: user.id },
-            data: { passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS) },
+            data: { passwordHash },
           })
         }
 
-        return {
-          id: String(user.id),
-          email: user.email,
-          name: user.name,
-          role: user.role,
-          familyId: user.familyId,
-        }
+        return { id: String(user.id), huella: huellaDe(passwordHash) }
       },
     }),
   ],
+  // La sesión solo dice de quién es y con qué contraseña se abrió. Lo demás lo
+  // lee `auth` de la cuenta, en cada petición.
   callbacks: {
-    jwt({ token, user }) {
-      if (user) {
-        token.role = user.role
-        token.familyId = user.familyId ?? null
+    jwt({ token, user, trigger, session }) {
+      if (user) token.huella = user.huella
+      // La manda `conservarSesion`. Desde el navegador también se podría, pero
+      // no abre nada: tiene que ser la de la contraseña actual, y esa solo la
+      // conoce una sesión que ya está abierta con ella.
+      if (trigger === "update" && session?.huella) {
+        token.huella = session.huella
       }
+      token.desde ??= token.iat
       return token
     },
     session({ session, token }) {
-      if (session.user) {
-        session.user.id = token.sub ?? ""
-        session.user.role = (token.role as Role) ?? Role.VIEWER
-        session.user.familyId = (token.familyId as number | null) ?? null
-      }
+      session.user.id = token.sub ?? ""
+      session.huella = token.huella as string | undefined
+      session.desde = token.desde as number | undefined
       return session
     },
   },
 })
 
+/**
+ * Quién hace la petición, o null si no hay sesión. Un ingreso dura hasta 30
+ * días en el navegador y en ese tiempo pueden haber desactivado la cuenta,
+ * cambiado su rol o su contraseña: por eso se contrasta con la base cada vez.
+ *
+ * Es la única entrada: toda página, acción o ruta pregunta aquí. Con `cache`,
+ * la cuenta se lee una sola vez por pantalla.
+ */
+export const auth = cache(async () => {
+  const sesion = await nextAuth.auth()
+  const id = Number(sesion?.user?.id)
+  if (!sesion || !id) return null
+
+  const cuenta = await prisma.user.findUnique({ where: { id } })
+  if (!cuenta?.active || !esDeSuClaveActual(sesion, cuenta)) return null
+
+  const { email, name, role, familyId } = cuenta
+  return { user: { id: String(id), email, name, role, familyId } }
+})
+
+function esDeSuClaveActual(
+  sesion: Session,
+  cuenta: { passwordHash: string; updatedAt: Date }
+) {
+  if (sesion.huella) return sesion.huella === huellaDe(cuenta.passwordHash)
+  // Las que ya estaban abiertas cuando se agregó la huella (diciembre de 2026)
+  // no la traen: las cierra cualquier cambio en la cuenta. Como duran 30 días,
+  // esto se puede quitar en febrero de 2027. `desde` viene en segundos enteros.
+  return cuenta.updatedAt.getTime() < ((sesion.desde ?? 0) + 1) * 1000
+}
+
+/**
+ * Tras cambiar la propia cuenta: la sesión desde la que se hizo sigue abierta.
+ * Las demás, si cambió la contraseña, se cierran.
+ */
+export function conservarSesion({ passwordHash }: { passwordHash: string }) {
+  return nextAuth.unstable_update({ huella: huellaDe(passwordHash) })
+}
+
 export const handlers = nextAuth.handlers
-export const auth: NextAuthResult["auth"] = nextAuth.auth
 export const signIn: NextAuthResult["signIn"] = nextAuth.signIn
 export const signOut: NextAuthResult["signOut"] = nextAuth.signOut

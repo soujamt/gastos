@@ -124,9 +124,9 @@ export function FotoMedicion({
             ? "border-transparent"
             : "border-dashed border-input hover:border-ring/50",
           enTabla
-            ? "h-11 w-full px-2 sm:size-9 sm:justify-center sm:p-0"
+            ? "h-11 w-full px-2 @2xl:size-9 @2xl:justify-center @2xl:p-0"
             : "h-9 px-2.5",
-          foto && (enTabla ? "max-sm:border-border max-sm:pl-1" : "pl-0.5")
+          foto && (enTabla ? "@max-2xl:border-border @max-2xl:pl-1" : "pl-0.5")
         )}
       >
         {ocupada ? (
@@ -144,7 +144,7 @@ export function FotoMedicion({
         ) : (
           <IconoSubirFoto className="size-4" />
         )}
-        <span className={cn(enTabla && "sm:hidden")}>{texto}</span>
+        <span className={cn(enTabla && "@2xl:hidden")}>{texto}</span>
       </button>
 
       <input

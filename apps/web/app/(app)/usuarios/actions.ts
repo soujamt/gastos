@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import bcrypt from "bcryptjs"
 import { z } from "zod"
 
-import { auth } from "@/auth"
+import { conservarSesion } from "@/auth"
 import { requireAdmin } from "@/lib/auth-guards"
 import { flash } from "@/lib/flash"
 import { Role } from "@/lib/generated/prisma/enums"
@@ -86,7 +86,7 @@ export async function updateUser(
   _prev: FormState,
   formData: FormData
 ): Promise<FormState> {
-  await requireAdmin()
+  const { user: yo } = await requireAdmin()
   const parsed = parseBase(formData)
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
@@ -103,7 +103,17 @@ export async function updateUser(
     return { error: "La contraseña debe tener al menos 8 caracteres" }
   }
 
-  await prisma.user.update({
+  // Nadie se deja fuera a sí mismo: si es el único administrador, no habría
+  // quién le devuelva el acceso.
+  const esPropia = yo.id === String(id)
+  if (esPropia && (!active || role !== Role.ADMIN)) {
+    return {
+      error:
+        "No puedes quitarte el acceso ni el rol de administrador. Pide a otro administrador que lo haga.",
+    }
+  }
+
+  const cuenta = await prisma.user.update({
     where: { id },
     data: {
       email,
@@ -116,18 +126,29 @@ export async function updateUser(
         : {}),
     },
   })
-  await flash("success", "Cambios guardados", email)
+  if (esPropia) await conservarSesion(cuenta)
+
+  await flash(
+    "success",
+    "Cambios guardados",
+    !active
+      ? `${email} ya no puede entrar.`
+      : !password
+        ? email
+        : esPropia
+          ? "Tu sesión se cerró en los demás equipos."
+          : `${email} tiene que ingresar con la contraseña nueva.`
+  )
   revalidatePath("/usuarios")
   redirect("/usuarios")
 }
 
 export async function deleteUser(formData: FormData) {
-  await requireAdmin()
+  const { user: yo } = await requireAdmin()
   const id = Number(formData.get("id"))
   if (!Number.isInteger(id)) return
 
-  const session = await auth()
-  if (session?.user.id === String(id)) {
+  if (yo.id === String(id)) {
     // No permitir que un admin se elimine a sí mismo
     await flash(
       "error",

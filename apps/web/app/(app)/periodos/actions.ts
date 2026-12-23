@@ -8,7 +8,8 @@ import { requireAdmin } from "@/lib/auth-guards"
 import { motivoDeCierre } from "@/lib/candado"
 import { constanciasDePago } from "@/lib/constancias"
 import { deudaTrasCambiar } from "@/lib/deudas"
-import { fechaDeCalendario, hoyEnLima } from "@/lib/fechas"
+import { familiasDelMes, otrosServiciosDelMes } from "@/lib/familias-del-mes"
+import { diasHasta, fechaDeCalendario, hoyEnLima } from "@/lib/fechas"
 import { flash } from "@/lib/flash"
 import {
   ChargeStatus,
@@ -20,13 +21,26 @@ import { monthLabels } from "@/lib/labels"
 import { lecturasPrevias, medidorPrevio } from "@/lib/lecturas"
 import { nextPeriodOf, previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
-import { computeShares, restoKwh, splitEqually } from "@/lib/prorrateo"
+import {
+  computeShares,
+  consumos,
+  quienesReparten,
+  repartoPorMedidor,
+  splitEqually,
+} from "@/lib/prorrateo"
 import { registrarPago } from "@/lib/registrar-pago"
 import { primerIntentoDe } from "@/lib/reintento"
+import {
+  conLecturasNuevas,
+  guardarCargos,
+  mesesQueSiguen,
+  recalcularMes,
+} from "@/lib/reparto-de-luz"
 import {
   carryBalances,
   recomputeAllStatements,
   recomputeStatement,
+  soltarDelSiguiente,
 } from "@/lib/statements"
 
 export type FormState = { error?: string } | undefined
@@ -217,40 +231,41 @@ export async function deletePeriod(formData: FormData) {
   if (motivo) {
     await flash("error", `No se puede eliminar ${period.label}`, motivo)
   } else {
+    await soltarDelSiguiente(id)
     await prisma.period.delete({ where: { id } })
     await flash("success", "Período eliminado", period.label)
   }
   revalidatePath("/periodos")
 }
 
-export async function togglePeriodStatus(periodId: number) {
+/**
+ * Cierra o reabre un mes. Recibe cómo tiene que quedar y no "lo contrario de
+ * como está": con dos toques seguidos, el segundo lo devolvería a como estaba.
+ */
+export async function setPeriodStatus(periodId: number, status: PeriodStatus) {
   await requireAdmin()
-  const period = await prisma.period.findUnique({ where: { id: periodId } })
-  if (!period) return
+  const { data } = z
+    .object({ id: z.number().int(), status: z.enum(PeriodStatus) })
+    .safeParse({ id: periodId, status })
+  if (!data) return
 
-  await prisma.period.update({
-    where: { id: periodId },
-    data: {
-      status:
-        period.status === PeriodStatus.OPEN
-          ? PeriodStatus.CLOSED
-          : PeriodStatus.OPEN,
-    },
+  const { count } = await prisma.period.updateMany({
+    where: { id: data.id, status: { not: data.status } },
+    data: { status: data.status },
   })
-  if (period.status === PeriodStatus.OPEN) {
+  const period = await prisma.period.findUnique({ where: { id: data.id } })
+  // Si ya estaba así, el aviso salió la primera vez.
+  if (period && count > 0) {
+    const cerrado = data.status === PeriodStatus.CLOSED
     await flash(
       "success",
-      `${period.label} cerrado`,
-      "Sus lecturas y cargos ya no cambian. Los pagos se pueden seguir registrando."
-    )
-  } else {
-    await flash(
-      "success",
-      `${period.label} reabierto`,
-      "Ya puedes corregirlo. Ciérralo otra vez al terminar."
+      `${period.label} ${cerrado ? "cerrado" : "reabierto"}`,
+      cerrado
+        ? "Sus lecturas y cargos ya no cambian. Los pagos se pueden seguir registrando."
+        : "Ya puedes corregirlo. Ciérralo otra vez al terminar."
     )
   }
-  revalidatePath(`/periodos/${periodId}`)
+  revalidatePath(`/periodos/${data.id}`)
   revalidatePath("/periodos")
 }
 
@@ -349,12 +364,10 @@ export async function saveElectricity(
     }
   }
 
-  const families = await prisma.family.findMany({
-    where: { active: true },
-    orderBy: [{ order: "asc" }, { name: "asc" }],
-  })
-  const submetered = families.filter((f) => f.hasSubmeter)
-  const resto = families.find((f) => !f.hasSubmeter)
+  const { conMedidor, resto } = repartoPorMedidor(
+    await familiasDelMes(periodId),
+    serviceId
+  )
 
   const readings: {
     familyId: number
@@ -362,12 +375,19 @@ export async function saveElectricity(
     current: number
     kwh: number
   }[] = []
-  for (const fam of submetered) {
-    const previous =
-      anterior(`prev_${fam.id}`, fam.id, previas.get(fam.id)?.current) ?? 0
+  for (const fam of conMedidor) {
+    const previa = previas.get(fam.id)?.current
+    const previous = anterior(`prev_${fam.id}`, fam.id, previa)
     const current = kwhDe(formData, `curr_${fam.id}`)
     if (current === null) {
+      // Sin nada escrito, sigue fuera de este mes.
+      if (fam.opcional && (previous === null || previous === previa)) continue
       return { error: `Falta la lectura actual de ${fam.name}` }
+    }
+    // Un medidor nuevo no empieza en cero: se le cobraría todo lo que marcó
+    // desde que se instaló.
+    if (previous === null) {
+      return { error: `Falta la lectura anterior de ${fam.name}` }
     }
     if (Number.isNaN(previous) || Number.isNaN(current)) {
       return {
@@ -387,25 +407,30 @@ export async function saveElectricity(
     })
   }
 
-  const submeteredKwh = readings.reduce((sum, r) => sum + r.kwh, 0)
-
-  const kwhByFamily = new Map<number, number>()
-  for (const r of readings) kwhByFamily.set(r.familyId, r.kwh)
-  if (resto) {
-    if (totalMeterKwh == null) {
-      return {
-        error:
-          "Ingresa las lecturas del medidor principal, o su consumo, para calcular la familia resto",
-      }
+  if (resto && totalMeterKwh === null) {
+    return {
+      error:
+        "Ingresa las lecturas del medidor principal, o su consumo, para calcular la familia resto",
     }
-    kwhByFamily.set(resto.id, restoKwh(totalMeterKwh, submeteredKwh))
   }
 
-  const shareInput = families
-    .filter((f) => kwhByFamily.has(f.id))
-    .map((f) => ({ id: f.id, kwh: kwhByFamily.get(f.id) ?? 0 }))
+  // Corregir una lectura cambia también el mes que empezó en ella.
+  const siguen = await mesesQueSiguen(serviceId, period)
+  const { cambian, error } = conLecturasNuevas(
+    siguen,
+    new Map(readings.map((r) => [r.familyId, r.current])),
+    meterCurr
+  )
+  if (!cambian) return { error }
 
-  const { totalKwh, shares } = computeShares(totalAmount, shareInput)
+  const { totalKwh, shares } = computeShares(
+    totalAmount,
+    consumos(
+      readings.map((r) => ({ id: r.familyId, kwh: r.kwh })),
+      resto?.id,
+      totalMeterKwh ?? 0
+    )
+  )
   const billKwh = totalMeterKwh ?? totalKwh
 
   const bill = {
@@ -446,43 +471,41 @@ export async function saveElectricity(
       })
     }
 
-    for (const s of shares) {
-      await tx.charge.upsert({
-        where: {
-          periodId_familyId_serviceId: {
-            periodId,
-            familyId: s.id,
-            serviceId,
-          },
-        },
-        update: { kwh: s.kwh, percentage: s.percentage, amount: s.amount },
-        create: {
-          periodId,
-          familyId: s.id,
-          serviceId,
-          kwh: s.kwh,
-          percentage: s.percentage,
-          amount: s.amount,
-          status: ChargeStatus.PENDING,
-        },
-      })
-    }
+    await guardarCargos(tx, periodId, serviceId, shares)
+    for (const mes of cambian) await recalcularMes(tx, serviceId, mes)
   })
 
   await recomputeAllStatements(periodId)
+  // Todos y no solo los que cambian: si un intento anterior se cortó aquí, sus
+  // saldos quedaron sin recalcular.
+  for (const mes of siguen) {
+    await recomputeAllStatements(mes.id)
+    revalidatePath(`/periodos/${mes.id}`)
+  }
   await flash(
     "success",
     "Cargos de luz guardados",
-    "Los saldos de cada familia se actualizaron."
+    cambian.length > 0
+      ? `También se recalculó la luz de ${listFormat.format(cambian.map((mes) => mes.label))}.`
+      : "Los saldos de cada familia se actualizaron."
   )
 
   revalidatePath(`/periodos/${periodId}`)
   return { ok: true }
 }
 
+/** Un monto del formulario: 0 si está vacío, null si no llegó. */
+function montoDe(formData: FormData, campo: string): number | null {
+  const valor = formData.get(campo)
+  if (valor === null) return null
+  const monto = Number(valor)
+  return Number.isFinite(monto) ? monto : NaN
+}
+
 /**
  * Guarda los cargos de servicios no medidos (agua, otros) y la deuda anterior
- * de cada familia para el período. Un monto vacío o 0 elimina el cargo.
+ * de cada familia para el período. Un monto vacío o 0 elimina el cargo; uno que
+ * no llega, porque la pantalla no lo mostraba, no se toca.
  */
 export async function saveOtherCharges(
   periodId: number,
@@ -494,14 +517,8 @@ export async function saveOtherCharges(
   if (cerrado) return { error: cerrado }
 
   const [families, services] = await Promise.all([
-    prisma.family.findMany({
-      where: { active: true },
-      select: { id: true, name: true },
-    }),
-    prisma.service.findMany({
-      where: { active: true, type: { not: ServiceType.METERED } },
-      select: { id: true, name: true, type: true },
-    }),
+    familiasDelMes(periodId),
+    otrosServiciosDelMes(periodId),
   ])
 
   // "Partes iguales" recibe un único total y lo divide; los demás tipos reciben
@@ -514,18 +531,25 @@ export async function saveOtherCharges(
   const charges: { familyId: number; serviceId: number; amount: number }[] = []
 
   for (const fam of families) {
-    const rawDebt = formData.get(`debt_${fam.id}`)
-    const carriedDebt = rawDebt ? Number(rawDebt) : 0
-    if (!Number.isFinite(carriedDebt)) {
+    const carriedDebt = montoDe(formData, `debt_${fam.id}`)
+    if (Number.isNaN(carriedDebt)) {
       return {
         error: `La deuda anterior de ${fam.name} no es un número válido`,
       }
     }
-    debts.push({ familyId: fam.id, carriedDebt })
+    // Los pagos de meses anteriores la ponen al día solos. Si aquí nadie la
+    // tocó, no se vuelve a escribir la que mostraba esta pantalla: puede ser la
+    // de antes de un pago.
+    if (
+      carriedDebt !== null &&
+      carriedDebt !== montoDe(formData, `debt_antes_${fam.id}`)
+    ) {
+      debts.push({ familyId: fam.id, carriedDebt })
+    }
 
     for (const svc of perFamilyServices) {
-      const raw = formData.get(`charge_${svc.id}_${fam.id}`)
-      const amount = raw ? Number(raw) : 0
+      const amount = montoDe(formData, `charge_${svc.id}_${fam.id}`)
+      if (amount === null) continue
       if (!Number.isFinite(amount) || amount < 0) {
         return {
           error: `El monto de ${svc.name} para ${fam.name} debe ser 0 o mayor`,
@@ -536,21 +560,19 @@ export async function saveOtherCharges(
   }
 
   for (const svc of equalServices) {
-    const raw = formData.get(`equal_${svc.id}`)
-    const total = raw ? Number(raw) : 0
+    const total = montoDe(formData, `equal_${svc.id}`)
+    if (total === null) continue
     if (!Number.isFinite(total) || total < 0) {
       return { error: `El total de ${svc.name} debe ser 0 o mayor` }
     }
-    if (total === 0 || families.length === 0) {
-      for (const fam of families) {
-        charges.push({ familyId: fam.id, serviceId: svc.id, amount: 0 })
+    const reparten = quienesReparten(families, svc.id).map((f) => f.id)
+    if (total === 0) {
+      for (const familyId of reparten) {
+        charges.push({ familyId, serviceId: svc.id, amount: 0 })
       }
       continue
     }
-    for (const share of splitEqually(
-      total,
-      families.map((f) => f.id)
-    )) {
+    for (const share of splitEqually(total, reparten)) {
       charges.push({
         familyId: share.id,
         serviceId: svc.id,
@@ -632,7 +654,13 @@ function leerPago(formData: FormData) {
   // fecha, hoy en Lima: `new Date()` sería la hora del servidor y en UTC
   // saldría mañana desde las 7 p. m.
   const paidAt = fechaDeCalendario(paidAtRaw ? String(paidAtRaw) : hoyEnLima())
-  if (!paidAt) return { error: "Elige una fecha de pago válida" }
+  // Un año a medio escribir ("0026") también es una fecha.
+  if (!paidAt || paidAt.getUTCFullYear() < 2000) {
+    return { error: "Elige una fecha de pago válida" }
+  }
+  if (diasHasta(paidAt) > 0) {
+    return { error: "Esa fecha todavía no llega. Elige el día en que pagó." }
+  }
 
   return { pago: { familyId, amount, method, paidAt, note } }
 }

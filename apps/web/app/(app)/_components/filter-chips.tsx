@@ -6,7 +6,8 @@ export type FilterChip = {
   label: string
   href: string
   active: boolean
-  count?: number
+  /** Cuántos hay, o cuánto suman, con ese filtro. */
+  count?: number | string
 }
 
 /**

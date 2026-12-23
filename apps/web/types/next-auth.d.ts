@@ -1,25 +1,14 @@
-import type { DefaultSession } from "next-auth"
+import "next-auth"
 
-import type { Role } from "@/lib/generated/prisma/enums"
-
+// Lo que lleva la sesión del navegador. De dónde sale y para qué, en auth.ts.
 declare module "next-auth" {
   interface Session {
-    user: {
-      id: string
-      role: Role
-      familyId: number | null
-    } & DefaultSession["user"]
+    huella?: string
+    /** Cuándo se abrió, en segundos. */
+    desde?: number
   }
 
   interface User {
-    role: Role
-    familyId: number | null
-  }
-}
-
-declare module "next-auth/jwt" {
-  interface JWT {
-    role: Role
-    familyId: number | null
+    huella: string
   }
 }

@@ -1,5 +1,6 @@
 import { IconoActividad, IconoFamilias } from "@workspace/ui/components/iconos"
 
+import { Avatar } from "@workspace/ui/components/avatar"
 import { Badge } from "@workspace/ui/components/badge"
 import { EmptyState } from "@workspace/ui/components/empty-state"
 import { StatusDot } from "@workspace/ui/components/status-dot"
@@ -11,11 +12,13 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import type { Family as Familia } from "@/lib/generated/prisma/client"
 import { prisma } from "@/lib/prisma"
 
 import { DeleteButton } from "../_components/delete-button"
 import { FormDialog } from "../_components/form-dialog"
 import { DataPanel } from "../_components/data-panel"
+import { MobileList, MobileListItem } from "../_components/mobile-list"
 import { PageHeader } from "../_components/page-header"
 import { createFamily, deleteFamily, updateFamily } from "./actions"
 import { FamilyForm } from "./family-form"
@@ -28,6 +31,38 @@ export default async function FamiliasPage() {
     orderBy: [{ order: "asc" }, { name: "asc" }],
   })
   const activeCount = families.filter((family) => family.active).length
+
+  const estado = (family: Familia, className?: string) => (
+    <StatusDot tone={family.active ? "success" : "muted"} className={className}>
+      {family.active ? "Activa" : "Inactiva"}
+    </StatusDot>
+  )
+  const accionesDe = (family: Familia) => (
+    <div className="flex items-center justify-end gap-1">
+      <FormDialog
+        title="Editar familia"
+        description={`Actualiza la configuración de ${family.name}.`}
+        label={`Editar ${family.name}`}
+        mode="edit"
+      >
+        <FamilyForm
+          action={updateFamily.bind(null, family.id)}
+          submitLabel="Guardar cambios"
+          modal
+          initial={{
+            name: family.name,
+            order: family.order,
+            hasSubmeter: family.hasSubmeter,
+            active: family.active,
+          }}
+        />
+      </FormDialog>
+      <form action={deleteFamily}>
+        <input type="hidden" name="id" value={family.id} />
+        <DeleteButton />
+      </form>
+    </div>
+  )
 
   return (
     <div className="flex flex-col gap-6">
@@ -66,67 +101,50 @@ export default async function FamiliasPage() {
             { icon: IconoActividad, label: `${activeCount} activas` },
           ]}
         >
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-16">Orden</TableHead>
-                <TableHead>Nombre</TableHead>
-                <TableHead>Sub-medidor</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead className="w-24 text-right">Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {families.map((family) => (
-                <TableRow key={family.id}>
-                  <TableCell className="text-muted-foreground">
-                    {family.order}
-                  </TableCell>
-                  <TableCell className="font-medium">{family.name}</TableCell>
-                  <TableCell>
-                    {family.hasSubmeter ? (
-                      <Badge variant="default">Con sub-medidor</Badge>
-                    ) : (
-                      <Badge variant="warning">Resto</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {family.active ? (
-                      <StatusDot tone="success">Activa</StatusDot>
-                    ) : (
-                      <StatusDot tone="muted">Inactiva</StatusDot>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-1">
-                      <FormDialog
-                        title="Editar familia"
-                        description={`Actualiza la configuración de ${family.name}.`}
-                        label={`Editar ${family.name}`}
-                        mode="edit"
-                      >
-                        <FamilyForm
-                          action={updateFamily.bind(null, family.id)}
-                          submitLabel="Guardar cambios"
-                          modal
-                          initial={{
-                            name: family.name,
-                            order: family.order,
-                            hasSubmeter: family.hasSubmeter,
-                            active: family.active,
-                          }}
-                        />
-                      </FormDialog>
-                      <form action={deleteFamily}>
-                        <input type="hidden" name="id" value={family.id} />
-                        <DeleteButton />
-                      </form>
-                    </div>
-                  </TableCell>
+          <MobileList className="@xl:hidden">
+            {families.map((family) => (
+              <MobileListItem
+                key={family.id}
+                leading={<Avatar name={family.name} size="sm" />}
+                title={family.name}
+                meta={family.hasSubmeter ? "Con sub-medidor" : "Paga el resto"}
+                valueMeta={estado(family, "text-xs")}
+                action={accionesDe(family)}
+              />
+            ))}
+          </MobileList>
+          <div className="hidden @xl:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-16">Orden</TableHead>
+                  <TableHead>Nombre</TableHead>
+                  <TableHead>Sub-medidor</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead className="w-24 text-right">Acciones</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {families.map((family) => (
+                  <TableRow key={family.id}>
+                    <TableCell className="text-muted-foreground">
+                      {family.order}
+                    </TableCell>
+                    <TableCell className="font-medium">{family.name}</TableCell>
+                    <TableCell>
+                      {family.hasSubmeter ? (
+                        <Badge variant="default">Con sub-medidor</Badge>
+                      ) : (
+                        <Badge variant="warning">Resto</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>{estado(family)}</TableCell>
+                    <TableCell>{accionesDe(family)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </DataPanel>
       )}
     </div>

@@ -16,9 +16,10 @@ import {
 } from "@workspace/ui/components/table"
 import { cn } from "@workspace/ui/lib/utils"
 import { useFormulario } from "@/hooks/use-formulario"
-import { splitEqually } from "@/lib/prorrateo"
+import { quienesReparten, splitEqually } from "@/lib/prorrateo"
 
 import type { OtherChargesState, saveOtherCharges } from "../actions"
+import { Aclaracion } from "./aclaracion"
 import {
   campoTabla,
   etiquetaCampo,
@@ -26,8 +27,14 @@ import {
   soloLectura,
 } from "./tarjetas-movil"
 
-type FamilyRow = { id: number; name: string }
-type ServiceRow = { id: number; name: string; type: string }
+type FamilyRow = {
+  id: number
+  name: string
+  active: boolean
+  /** Los servicios que ya tiene cargados en el mes. */
+  charges: { serviceId: number }[]
+}
+type ServiceRow = { id: number; name: string; type: string; active: boolean }
 
 export type OtherChargesInitial = {
   /** familyId -> deuda anterior */
@@ -83,6 +90,7 @@ export function OtherChargesForm({
   const [state, formulario, pending] = useFormulario(action, undefined)
 
   const perFamily = services.filter((s) => s.type !== "EQUAL")
+  const paraTodas = perFamily.filter((s) => s.active)
   const equal = services.filter((s) => s.type === "EQUAL")
 
   const [debts, setDebts] = useState<Record<number, string>>(initial.debts)
@@ -115,7 +123,7 @@ export function OtherChargesForm({
     if (aplicado?.serviceId === serviceId) {
       antes = aplicado.antes
     } else {
-      for (const fam of families) {
+      for (const fam of quienesReparten(families, serviceId)) {
         const key = `${serviceId}_${fam.id}`
         antes[key] = charges[key]
       }
@@ -149,17 +157,18 @@ export function OtherChargesForm({
   const servicioAplicado = aplicado
     ? perFamily.find((s) => s.id === aplicado.serviceId)
     : undefined
-  const aLasFamilias =
-    families.length === 1 ? "a la familia" : `a las ${families.length} familias`
+  const aLasFamilias = (cuantas: number) =>
+    cuantas === 1 ? "a la familia" : `a las ${cuantas} familias`
+  const activas = families.filter((f) => f.active).length
 
   // Reparto en vivo de los servicios en partes iguales.
   const equalShares = new Map<string, number>()
   for (const svc of equal) {
     const total = num(equalTotals[svc.id] ?? "")
-    if (total <= 0 || families.length === 0) continue
+    if (total <= 0) continue
     for (const share of splitEqually(
       total,
-      families.map((f) => f.id)
+      quienesReparten(families, svc.id).map((f) => f.id)
     )) {
       equalShares.set(`${svc.id}_${share.id}`, share.amount)
     }
@@ -183,8 +192,8 @@ export function OtherChargesForm({
             </p>
             {cerrado ? null : (
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Ingresa el monto del recibo y se reparte entre las{" "}
-                {families.length} familias, sin perder céntimos.
+                Ingresa el monto del recibo y se reparte entre las {activas}{" "}
+                familias, sin perder céntimos.
               </p>
             )}
           </div>
@@ -214,7 +223,7 @@ export function OtherChargesForm({
         </div>
       ) : null}
 
-      {perFamily.length > 0 && !cerrado ? (
+      {paraTodas.length > 0 && !cerrado ? (
         <div
           role="group"
           aria-labelledby={idMismoMonto}
@@ -224,11 +233,11 @@ export function OtherChargesForm({
             Mismo monto para todas las familias
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Escribe cuánto paga cada familia y aplícalo {aLasFamilias} de una
-            vez. Después puedes ajustar alguna antes de guardar.
+            Escribe cuánto paga cada familia y aplícalo {aLasFamilias(activas)}{" "}
+            de una vez. Después puedes ajustar alguna antes de guardar.
           </p>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {perFamily.map((s) => {
+            {paraTodas.map((s) => {
               const valor = fill[s.id] ?? ""
               return (
                 <div key={s.id}>
@@ -296,7 +305,8 @@ export function OtherChargesForm({
                   className="mr-1 inline size-3.5 align-[-2px] text-emerald-600 dark:text-emerald-400"
                 />
                 {servicioAplicado.name}: {soles.format(num(aplicado.monto))}{" "}
-                aplicado {aLasFamilias}. Falta guardar.{" "}
+                aplicado {aLasFamilias(Object.keys(aplicado.antes).length)}.
+                Falta guardar.{" "}
                 <button
                   type="button"
                   onClick={deshacer}
@@ -310,16 +320,17 @@ export function OtherChargesForm({
         </div>
       ) : null}
 
-      {/* Debajo de sm cada familia es una tarjeta (ver tarjetas-movil.ts). */}
-      <div className="overflow-hidden rounded-xl border">
-        <Table className="max-sm:block">
-          <TableHeader className="max-sm:hidden">
+      {/* Si no cabe, cada familia es una tarjeta (ver tarjetas-movil.ts). */}
+      <div className="@container overflow-hidden rounded-xl border">
+        <Table className="@max-2xl:block">
+          <TableHeader className="@max-2xl:hidden">
             <TableRow>
               <TableHead>Familia</TableHead>
               <TableHead className="w-36">Deuda anterior</TableHead>
               {perFamily.map((s) => (
                 <TableHead key={s.id} className="w-36">
                   {s.name} (S/)
+                  {s.active ? null : <Aclaracion>inactivo</Aclaracion>}
                 </TableHead>
               ))}
               {equal.map((s) => (
@@ -329,13 +340,14 @@ export function OtherChargesForm({
               ))}
             </TableRow>
           </TableHeader>
-          <TableBody className="max-sm:block">
+          <TableBody className="@max-2xl:block">
             {families.map((fam) => (
               <TableRow key={fam.id} className={filaTarjeta}>
-                <TableCell className="font-medium max-sm:col-span-2 max-sm:p-0">
+                <TableCell className="font-medium @max-2xl:col-span-2 @max-2xl:p-0">
                   {fam.name}
+                  {fam.active ? null : <Aclaracion>inactiva</Aclaracion>}
                 </TableCell>
-                <TableCell className="max-sm:p-0">
+                <TableCell className="@max-2xl:p-0">
                   <label htmlFor={`debt_${fam.id}`} className={etiquetaCampo}>
                     Deuda anterior
                     <span className="sr-only"> de {fam.name}</span>
@@ -356,16 +368,23 @@ export function OtherChargesForm({
                     }
                     className={cn(campoTabla, soloLectura)}
                   />
+                  {/* La que mostraba: así se sabe si aquí la cambiaron. */}
+                  <input
+                    type="hidden"
+                    name={`debt_antes_${fam.id}`}
+                    value={initial.debts[fam.id] ?? ""}
+                  />
                 </TableCell>
                 {perFamily.map((s) => {
                   const key = `${s.id}_${fam.id}`
                   return (
-                    <TableCell key={s.id} className="max-sm:p-0">
+                    <TableCell key={s.id} className="@max-2xl:p-0">
                       <label
                         htmlFor={`charge_${key}`}
                         className={etiquetaCampo}
                       >
                         {s.name} (S/)
+                        {s.active ? null : <Aclaracion>inactivo</Aclaracion>}
                         <span className="sr-only"> de {fam.name}</span>
                       </label>
                       <Input
@@ -400,7 +419,7 @@ export function OtherChargesForm({
                 {equal.map((s) => (
                   <TableCell
                     key={s.id}
-                    className="text-right font-medium tabular-nums max-sm:p-0 max-sm:text-left"
+                    className="text-right font-medium tabular-nums @max-2xl:p-0 @max-2xl:text-left"
                   >
                     <span className={etiquetaCampo}>{s.name}</span>
                     {soles.format(equalShares.get(`${s.id}_${fam.id}`) ?? 0)}

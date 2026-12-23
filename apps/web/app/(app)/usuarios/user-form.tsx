@@ -30,6 +30,7 @@ export function UserForm({
   families,
   submitLabel,
   isEdit = false,
+  esPropia = false,
   modal = false,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>
@@ -37,6 +38,8 @@ export function UserForm({
   families: { id: number; name: string }[]
   submitLabel: string
   isEdit?: boolean
+  /** La cuenta de quien la edita: su rol y su acceso no se los cambia él. */
+  esPropia?: boolean
   modal?: boolean
 }) {
   const [state, formulario, pending] = useFormulario(action, undefined)
@@ -65,37 +68,46 @@ export function UserForm({
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FloatingSelect
-          id="role"
-          name="role"
-          label="Rol de acceso"
-          defaultValue={initial?.role ?? Role.FAMILY}
-        >
-          {Object.values(Role).map((role) => (
-            <option key={role} value={role}>
-              {roleLabels[role]}
-            </option>
-          ))}
-        </FloatingSelect>
-        <FloatingSelect
-          id="familyId"
-          name="familyId"
-          label="Familia vinculada"
-          placeholder="Ninguna"
-          defaultValue={initial?.familyId ?? ""}
-        >
-          <option value="">Ninguna</option>
-          {families.map((family) => (
-            <option key={family.id} value={family.id}>
-              {family.name}
-            </option>
-          ))}
-        </FloatingSelect>
-      </div>
-      <p className="-mt-2 text-xs leading-5 text-muted-foreground">
-        La familia vinculada solo se utiliza para cuentas con rol “Familia”.
-      </p>
+      {esPropia ? (
+        <>
+          <input type="hidden" name="role" value={initial?.role} />
+          <input type="hidden" name="active" value="on" />
+        </>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FloatingSelect
+              id="role"
+              name="role"
+              label="Rol de acceso"
+              defaultValue={initial?.role ?? Role.FAMILY}
+            >
+              {Object.values(Role).map((role) => (
+                <option key={role} value={role}>
+                  {roleLabels[role]}
+                </option>
+              ))}
+            </FloatingSelect>
+            <FloatingSelect
+              id="familyId"
+              name="familyId"
+              label="Familia vinculada"
+              placeholder="Ninguna"
+              defaultValue={initial?.familyId ?? ""}
+            >
+              <option value="">Ninguna</option>
+              {families.map((family) => (
+                <option key={family.id} value={family.id}>
+                  {family.name}
+                </option>
+              ))}
+            </FloatingSelect>
+          </div>
+          <p className="-mt-2 text-xs leading-5 text-muted-foreground">
+            La familia vinculada solo se utiliza para cuentas con rol “Familia”.
+          </p>
+        </>
+      )}
 
       <FloatingPasswordInput
         id="password"
@@ -110,20 +122,27 @@ export function UserForm({
         required={!isEdit}
       />
 
-      <label className="flex items-center gap-3 text-sm">
-        <input
-          type="checkbox"
-          name="active"
-          defaultChecked={initial?.active ?? true}
-          className="size-4 accent-primary"
-        />
-        <span>
-          <span className="font-medium">Acceso habilitado</span>
-          <span className="ml-1.5 text-xs text-muted-foreground">
-            puede iniciar sesión
+      {esPropia ? (
+        <p className="text-xs leading-5 text-pretty text-muted-foreground">
+          Es tu cuenta: solo otro administrador puede cambiar tu rol o quitarte
+          el acceso.
+        </p>
+      ) : (
+        <label className="flex items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            name="active"
+            defaultChecked={initial?.active ?? true}
+            className="size-4 accent-primary"
+          />
+          <span>
+            <span className="font-medium">Acceso habilitado</span>
+            <span className="ml-1.5 text-xs text-muted-foreground">
+              puede iniciar sesión
+            </span>
           </span>
-        </span>
-      </label>
+        </label>
+      )}
 
       {state?.error ? (
         <p

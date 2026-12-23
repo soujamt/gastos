@@ -99,6 +99,7 @@ export function PaymentForm({
           // Hoy en Lima: con toISOString sería el día en UTC, mañana desde las
           // 7 p. m.
           defaultValue={initial?.paidAt ?? hoyEnLima()}
+          max={hoyEnLima()}
         />
         <FloatingSelect
           id="method"
