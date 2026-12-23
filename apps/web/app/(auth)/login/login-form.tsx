@@ -15,7 +15,11 @@ import { useFormulario } from "@/hooks/use-formulario"
 import { login } from "../actions"
 
 export function LoginForm() {
-  const [error, formulario, pending] = useFormulario(login, undefined)
+  const [state, formulario, pending] = useFormulario(
+    login,
+    undefined,
+    "ingresar"
+  )
 
   return (
     <div className="relative w-full max-w-md">
@@ -63,12 +67,12 @@ export function LoginForm() {
             autoComplete="current-password"
             required
           />
-          {error ? (
+          {state?.error ? (
             <p
               className="rounded-xl bg-destructive/8 px-3.5 py-3 text-sm text-destructive"
               role="alert"
             >
-              {error}
+              {state.error}
             </p>
           ) : null}
           <Button
