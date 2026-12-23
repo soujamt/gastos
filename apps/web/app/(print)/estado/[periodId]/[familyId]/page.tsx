@@ -12,7 +12,7 @@ import { origenDeLaPeticion } from "@/lib/origen"
 import { getViewer } from "@/lib/viewer"
 import { enlaceWhatsApp, mensajeEstadoDeCuenta } from "@/lib/whatsapp"
 
-import { CopiarEnlace } from "../../../_components/copiar-enlace"
+import { CopiarEnlace } from "../../../_components/copiar"
 import { DocumentoEstado } from "../../../_components/documento-estado"
 import { PrintButton } from "../../../_components/print-button"
 
@@ -63,6 +63,10 @@ export default async function EstadoDeCuentaPage({
                     deudaAnterior: estado.carriedDebt,
                     pagado: estado.paymentsTotal,
                     saldo: estado.balance,
+                    pago: {
+                      limite: estado.period.dueDate,
+                      comoPagar: estado.comoPagar,
+                    },
                     enlace,
                   })
                 )}

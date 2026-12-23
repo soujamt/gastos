@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { leerComoPagar } from "@/lib/como-pagar"
 import { constanciasDePago } from "@/lib/constancias"
 import { paymentMethodLabels } from "@/lib/labels"
 import { familiasQuePagan, pagoInicial } from "@/lib/pagos"
@@ -19,8 +20,10 @@ import { familyFilter, getViewer } from "@/lib/viewer"
 
 import { AccionesPago } from "../_components/acciones-pago"
 import { DataPanel } from "../_components/data-panel"
+import { FormDialog } from "../_components/form-dialog"
 import { MobileList, MobileListItem } from "../_components/mobile-list"
 import { PageHeader } from "../_components/page-header"
+import { ComoPagarForm } from "./como-pagar-form"
 
 const soles = new Intl.NumberFormat("es-PE", {
   style: "currency",
@@ -61,7 +64,7 @@ export default async function PagosPage() {
 
   // Solo quien administra corrige pagos y envía constancias.
   const periodIds = [...new Set(payments.map((p) => p.periodId))]
-  const [familias, cuentas, constancias] = isAdmin
+  const [familias, cuentas, constancias, comoPagar] = isAdmin
     ? await Promise.all([
         prisma.family.findMany({
           where: { active: true },
@@ -73,8 +76,9 @@ export default async function PagosPage() {
           include: { family: { select: { name: true } } },
         }),
         constanciasDePago(payments),
+        leerComoPagar(),
       ])
-    : [[], [], new Map<number, string>()]
+    : [[], [], new Map<number, string>(), null]
   // Cada pago se corrige contra lo que se debía en su mes.
   const quienesPagan = new Map(
     periodIds.map((id) => [
@@ -107,6 +111,18 @@ export default async function PagosPage() {
             : "Tu historial de abonos por período."
         }
         eyebrow="Movimientos"
+        action={
+          isAdmin ? (
+            <FormDialog
+              title="Cómo pagar"
+              description="A dónde te pagan las familias."
+              label="Cómo pagar"
+              mode="custom"
+            >
+              <ComoPagarForm initial={comoPagar} />
+            </FormDialog>
+          ) : null
+        }
       />
 
       {payments.length === 0 ? (

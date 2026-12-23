@@ -22,6 +22,8 @@ type Initial = {
   month: number
   days: number
   status: string
+  /** "AAAA-MM-DD", o vacío si no se puso. */
+  dueDate: string
 }
 
 const soles = new Intl.NumberFormat("es-PE", {
@@ -92,7 +94,7 @@ export function PeriodForm({
         <FloatingSelect
           id="status"
           name="status"
-          label="Estado inicial"
+          label="Estado"
           defaultValue={initial?.status ?? PeriodStatus.OPEN}
         >
           {Object.values(PeriodStatus).map((status) => (
@@ -101,6 +103,15 @@ export function PeriodForm({
             </option>
           ))}
         </FloatingSelect>
+        <FloatingInput
+          id="dueDate"
+          name="dueDate"
+          type="date"
+          label="Fecha límite de pago (opcional)"
+          fixedLabel
+          defaultValue={initial?.dueDate}
+          boxClassName="col-span-2"
+        />
       </div>
 
       {carryOver ? (
@@ -129,8 +140,8 @@ export function PeriodForm({
         <div className="rounded-xl border border-primary/30 bg-primary/8 p-3.5">
           <p className="text-sm font-medium">Consejo</p>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            Mantén el período abierto mientras registras consumos y pagos.
-            Podrás cerrarlo cuando todo esté conciliado.
+            Ciérralo cuando los consumos y cargos estén completos: quedan fijos
+            hasta que lo reabras. Los pagos se siguen registrando igual.
           </p>
         </div>
       )}

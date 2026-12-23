@@ -1,5 +1,6 @@
 import { cache } from "react"
 
+import { leerComoPagar } from "@/lib/como-pagar"
 import { deudasPorMes, vieneDeAntes } from "@/lib/deudas"
 import { CAMPOS_DE_FOTO, lugarDeSuMedicion } from "@/lib/fotos"
 import { ChargeStatus } from "@/lib/generated/prisma/enums"
@@ -15,7 +16,14 @@ export const cargarEstadoDeCuenta = cache(
     const [period, family, statement, charges, payments] = await Promise.all([
       prisma.period.findUnique({
         where: { id: periodId },
-        select: { id: true, label: true, days: true, year: true, month: true },
+        select: {
+          id: true,
+          label: true,
+          days: true,
+          year: true,
+          month: true,
+          dueDate: true,
+        },
       }),
       prisma.family.findUnique({
         where: { id: familyId },
@@ -51,9 +59,10 @@ export const cargarEstadoDeCuenta = cache(
 
     if (!period || !family) return null
 
-    const [deudas, medicion] = await Promise.all([
+    const [deudas, medicion, comoPagar] = await Promise.all([
       deudasPorMes([familyId], period),
       medicionDe(periodId, family),
+      leerComoPagar(),
     ])
     const deuda = deudas.get(familyId)
 
@@ -62,6 +71,7 @@ export const cargarEstadoDeCuenta = cache(
       family,
       charges,
       medicion,
+      comoPagar,
       payments,
       carriedDebt: Number(statement?.carriedDebt ?? 0),
       chargesTotal: charges.reduce((sum, c) => sum + Number(c.amount), 0),

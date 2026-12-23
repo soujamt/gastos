@@ -1,5 +1,11 @@
 import type { DetalleDeDeuda } from "@/lib/deudas"
+import { diasHasta } from "@/lib/fechas"
 import type { PaymentMethod } from "@/lib/generated/prisma/enums"
+import {
+  celularLegible,
+  type ComoPagar,
+  mediosDePago,
+} from "@/lib/medios-de-pago"
 
 /**
  * Mensajes listos para WhatsApp. Se abren con `wa.me` sin número: WhatsApp
@@ -26,6 +32,27 @@ export function enlaceWhatsApp(texto: string): string {
   return `https://wa.me/?text=${encodeURIComponent(texto)}`
 }
 
+/** Hasta cuándo y a dónde se paga, si administración ya lo dejó escrito. */
+type Pago = { limite: Date | null; comoPagar: ComoPagar | null }
+
+function lineasDePago({ limite, comoPagar }: Pago): string[] {
+  const lineas: string[] = []
+  if (limite) {
+    lineas.push(
+      diasHasta(limite) < 0
+        ? `La fecha límite fue el ${diaYMes.format(limite)}.`
+        : `Pueden pagar hasta el ${diaYMes.format(limite)}.`
+    )
+  }
+  if (comoPagar) {
+    for (const { nombre, numero } of mediosDePago(comoPagar)) {
+      lineas.push(`${nombre}: ${celularLegible(numero)}`)
+    }
+    if (comoPagar.titular) lineas.push(`A nombre de ${comoPagar.titular}`)
+  }
+  return lineas.length > 0 ? ["", ...lineas] : []
+}
+
 /** El estado de cuenta del mes, con el enlace de solo lectura al detalle. */
 export function mensajeEstadoDeCuenta(datos: {
   familia: string
@@ -34,6 +61,7 @@ export function mensajeEstadoDeCuenta(datos: {
   deudaAnterior: number
   pagado: number
   saldo: number
+  pago: Pago
   enlace: string
 }): string {
   const lineas = [`Hola, ${datos.familia}.`]
@@ -47,6 +75,7 @@ export function mensajeEstadoDeCuenta(datos: {
       lineas.push(`Pagos recibidos: ${soles.format(datos.pagado)}`)
     }
     lineas.push(`*Saldo a pagar: ${soles.format(datos.saldo)}*`)
+    lineas.push(...lineasDePago(datos.pago))
   } else if (datos.saldo < -EPSILON) {
     lineas.push(
       `Su estado de cuenta de ${datos.periodo} está al día y tienen ${soles.format(-datos.saldo)} a favor.`
@@ -65,6 +94,7 @@ export function mensajeRecordatorio(datos: {
   familia: string
   saldo: number
   deuda: DetalleDeDeuda
+  pago: Pago
   periodo: string
   enlace: string
 }): string {
@@ -82,6 +112,7 @@ export function mensajeRecordatorio(datos: {
     for (const m of meses) lineas.push(`- ${m.mes}: ${soles.format(m.monto)}`)
   }
   lineas.push(
+    ...lineasDePago(datos.pago),
     "",
     `Pueden ver el detalle de ${datos.periodo} aquí:`,
     datos.enlace

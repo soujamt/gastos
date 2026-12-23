@@ -52,3 +52,25 @@ export function fechaDeCalendario(valor: string): Date | null {
 export function diaDeCalendario(fecha?: Date | null): string {
   return fecha ? fecha.toISOString().slice(0, 10) : ""
 }
+
+/** El mismo día del mes siguiente o, si ese mes es más corto, su último día. */
+export function unMesDespues(fecha: Date): Date {
+  const anio = fecha.getUTCFullYear()
+  const mes = fecha.getUTCMonth()
+  const ultimo = new Date(Date.UTC(anio, mes + 2, 0)).getUTCDate()
+  return new Date(Date.UTC(anio, mes + 1, Math.min(fecha.getUTCDate(), ultimo)))
+}
+
+/** Días que faltan para un día del calendario, desde hoy en Lima. */
+export function diasHasta(fecha: Date): number {
+  return Math.round((fecha.getTime() - Date.parse(hoyEnLima())) / 86_400_000)
+}
+
+/** "Faltan 5 días", "Vence hoy", "Venció hace 3 días". */
+export function textoDePlazo(fecha: Date): string {
+  const dias = diasHasta(fecha)
+  if (dias === 0) return "Vence hoy"
+  if (dias === 1) return "Vence mañana"
+  if (dias === -1) return "Venció ayer"
+  return dias > 0 ? `Faltan ${dias} días` : `Venció hace ${-dias} días`
+}

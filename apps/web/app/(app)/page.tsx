@@ -24,6 +24,7 @@ import {
 import { Stat } from "@workspace/ui/components/stat"
 import { StatusDot } from "@workspace/ui/components/status-dot"
 import { cn } from "@workspace/ui/lib/utils"
+import { leerComoPagar } from "@/lib/como-pagar"
 import { type DetalleDeDeuda, deudasPorMes, vieneDeAntes } from "@/lib/deudas"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
 import { ChargeStatus } from "@/lib/generated/prisma/enums"
@@ -111,7 +112,7 @@ export default async function DashboardPage() {
   // Seguimiento de deudas (solo administración): de qué meses es la deuda de
   // cada familia y un recordatorio por WhatsApp con el enlace a su estado de
   // cuenta.
-  const [deudas, origen] =
+  const [deudas, origen, comoPagar] =
     isAdmin && latestPeriod
       ? await Promise.all([
           deudasPorMes(
@@ -119,8 +120,9 @@ export default async function DashboardPage() {
             latestPeriod
           ),
           origenDeLaPeticion(),
+          leerComoPagar(),
         ])
-      : [new Map<number, never>(), ""]
+      : [new Map<number, never>(), "", null]
 
   const collectionRate = totals.billed
     ? Math.min(100, Math.round((totals.paid / totals.billed) * 100))
@@ -186,7 +188,11 @@ export default async function DashboardPage() {
                 label: "Ver mi estado de cuenta",
                 detail:
                   Number(ownStatement.balance) > 0
-                    ? `${latestPeriod.label} · saldo ${soles.format(Number(ownStatement.balance))}`
+                    ? `Saldo ${soles.format(Number(ownStatement.balance))}${
+                        latestPeriod.dueDate
+                          ? `, hasta el ${shortDate.format(latestPeriod.dueDate)}`
+                          : ` de ${latestPeriod.label}`
+                      }`
                     : `${latestPeriod.label} · al día`,
                 icon: IconoLista,
               },
@@ -441,6 +447,7 @@ export default async function DashboardPage() {
                             familia: statement.family.name,
                             saldo: balance,
                             deuda,
+                            pago: { limite: latestPeriod.dueDate, comoPagar },
                             periodo: latestPeriod.label,
                             enlace: `${origen}${rutaEstadoPublico(latestPeriod.id, statement.familyId)}`,
                           })

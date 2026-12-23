@@ -36,6 +36,7 @@ const schema = z.object({
   month: z.coerce.number().int().min(1).max(12),
   days: z.coerce.number().int().min(1).max(31),
   status: z.enum(PeriodStatus),
+  dueDate: z.date().nullable(),
 })
 
 function parse(formData: FormData) {
@@ -44,6 +45,7 @@ function parse(formData: FormData) {
     month: formData.get("month"),
     days: formData.get("days") || 30,
     status: formData.get("status"),
+    dueDate: fechaDeCalendario(String(formData.get("dueDate") ?? "")),
   })
 }
 
@@ -75,7 +77,7 @@ export async function createPeriod(
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
   }
-  const { year, month, days, status } = parsed.data
+  const { year, month, days, status, dueDate } = parsed.data
   const label = labelFor(year, month)
 
   const exists = await prisma.period.findUnique({
@@ -88,7 +90,7 @@ export async function createPeriod(
   // El período y sus cargos copiados se crean juntos: o todo o nada.
   const { period, copiedServices } = await prisma.$transaction(async (tx) => {
     const period = await tx.period.create({
-      data: { year, month, days, status, label },
+      data: { year, month, days, status, dueDate, label },
     })
     if (!previous) return { period, copiedServices: [] as string[] }
 
@@ -158,7 +160,7 @@ export async function updatePeriod(
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" }
   }
-  const { year, month, days, status } = parsed.data
+  const { year, month, days, status, dueDate } = parsed.data
 
   const cerrado = await motivoDeCierre(id)
   if (cerrado) return { error: cerrado }
@@ -170,7 +172,7 @@ export async function updatePeriod(
 
   await prisma.period.update({
     where: { id },
-    data: { year, month, days, status, label: labelFor(year, month) },
+    data: { year, month, days, status, dueDate, label: labelFor(year, month) },
   })
   await flash("success", "Cambios guardados", labelFor(year, month))
   revalidatePath("/periodos")

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import Image from "next/image"
+import { Badge } from "@workspace/ui/components/badge"
 import {
   Table,
   TableBody,
@@ -12,10 +13,13 @@ import { cn } from "@workspace/ui/lib/utils"
 import { BrandLogo } from "@/components/brand-logo"
 import { VerFoto } from "@/components/visor-foto"
 import type { EstadoDeCuenta } from "@/lib/estado-de-cuenta"
-import { ZONA_HORARIA } from "@/lib/fechas"
+import { diasHasta, textoDePlazo, ZONA_HORARIA } from "@/lib/fechas"
 import { aFoto } from "@/lib/fotos"
 import { chargeStatusLabels, paymentMethodLabels } from "@/lib/labels"
+import { celularLegible, mediosDePago } from "@/lib/medios-de-pago"
 import { restoKwh } from "@/lib/prorrateo"
+
+import { CopiarNumero } from "./copiar"
 
 const soles = new Intl.NumberFormat("es-PE", {
   style: "currency",
@@ -229,11 +233,69 @@ export function DocumentoEstado({
         </p>
       </section>
 
+      {balance > 0 ? <CuandoYComoPagar estado={estado} /> : null}
+
       <footer className="border-t pt-4 text-xs text-muted-foreground">
         Documento generado el {generatedDate.format(new Date())} · Consumo de{" "}
         {period.days} días.
       </footer>
     </article>
+  )
+}
+
+/** Hasta cuándo y a dónde se paga, si administración ya lo dejó escrito. */
+function CuandoYComoPagar({
+  estado: { period, comoPagar },
+}: {
+  estado: EstadoDeCuenta
+}) {
+  const limite = period.dueDate
+  const medios = comoPagar ? mediosDePago(comoPagar) : []
+  if (!limite && medios.length === 0) return null
+
+  return (
+    <section className="flex break-inside-avoid flex-col gap-3">
+      <h2 className="text-sm font-semibold">Cómo pagar</h2>
+      <dl className="divide-y rounded-xl border text-sm">
+        {limite ? (
+          <DatoDePago nombre="Fecha límite">
+            {longDate.format(limite)}
+            <Badge
+              variant={diasHasta(limite) < 0 ? "danger" : "muted"}
+              className="print:hidden"
+            >
+              {textoDePlazo(limite)}
+            </Badge>
+          </DatoDePago>
+        ) : null}
+        {medios.map(({ nombre, numero }) => (
+          <DatoDePago key={nombre} nombre={nombre}>
+            {celularLegible(numero)}
+            <CopiarNumero medio={nombre} numero={numero} />
+          </DatoDePago>
+        ))}
+        {medios.length > 0 && comoPagar?.titular ? (
+          <DatoDePago nombre="A nombre de">{comoPagar.titular}</DatoDePago>
+        ) : null}
+      </dl>
+    </section>
+  )
+}
+
+function DatoDePago({
+  nombre,
+  children,
+}: {
+  nombre: string
+  children: ReactNode
+}) {
+  return (
+    <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2">
+      <dt className="text-muted-foreground">{nombre}</dt>
+      <dd className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium tabular-nums">
+        {children}
+      </dd>
+    </div>
   )
 }
 

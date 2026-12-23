@@ -102,6 +102,8 @@ model Period {
   month     Int // 1-12
   label     String // "Julio 2026"
   days      Int          @default(30)
+  // Hasta cuándo pueden pagar las familias (medianoche UTC)
+  dueDate   DateTime?
   status    PeriodStatus @default(OPEN)
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt

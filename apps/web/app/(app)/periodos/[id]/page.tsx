@@ -25,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { leerComoPagar } from "@/lib/como-pagar"
 import { constanciasDePago } from "@/lib/constancias"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
 import { diaDeCalendario } from "@/lib/fechas"
@@ -86,6 +87,12 @@ const shortDate = new Intl.DateTimeFormat("es-PE", {
   day: "2-digit",
   month: "short",
   // Los pagos se guardan a medianoche UTC (ver lib/fechas.ts).
+  timeZone: "UTC",
+})
+
+const longDate = new Intl.DateTimeFormat("es-PE", {
+  day: "numeric",
+  month: "long",
   timeZone: "UTC",
 })
 
@@ -287,9 +294,10 @@ export default async function PeriodoWorkspacePage({
 
   // Cada estado de cuenta se puede mandar por WhatsApp con un enlace de solo
   // lectura, para las familias que no entran a la app.
-  const [origen, constancias] = await Promise.all([
+  const [origen, constancias, comoPagar] = await Promise.all([
     origenDeLaPeticion(),
     constanciasDePago(payments),
+    leerComoPagar(),
   ])
 
   const quienesPagan = familiasQuePagan(families, statements)
@@ -316,6 +324,7 @@ export default async function PeriodoWorkspacePage({
           deudaAnterior: Number(s.carriedDebt),
           pagado: Number(s.paymentsTotal),
           saldo: Number(s.balance),
+          pago: { limite: period.dueDate, comoPagar },
           enlace: `${origen}${rutaEstadoPublico(periodId, s.familyId)}`,
         })
       )}
@@ -340,7 +349,10 @@ export default async function PeriodoWorkspacePage({
             )}
           </div>
           <p className="text-sm text-muted-foreground">
-            Consumo de {period.days} días · prorrateo de luz
+            Consumo de {period.days} días
+            {period.dueDate
+              ? ` · pagar hasta el ${longDate.format(period.dueDate)}`
+              : " · prorrateo de luz"}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -365,6 +377,7 @@ export default async function PeriodoWorkspacePage({
                   month: period.month,
                   days: period.days,
                   status: period.status,
+                  dueDate: diaDeCalendario(period.dueDate),
                 }}
               />
             </FormDialog>

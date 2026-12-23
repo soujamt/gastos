@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { diaDeCalendario } from "@/lib/fechas"
 import { periodStatusLabels } from "@/lib/labels"
 import { carryOverPreview, suggestNextPeriod } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
@@ -145,6 +146,7 @@ export default async function PeriodosPage() {
                                 month: period.month,
                                 days: period.days,
                                 status: period.status,
+                                dueDate: diaDeCalendario(period.dueDate),
                               }}
                             />
                           </FormDialog>
