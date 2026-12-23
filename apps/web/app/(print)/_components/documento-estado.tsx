@@ -19,6 +19,7 @@ import { chargeStatusLabels, paymentMethodLabels } from "@/lib/labels"
 import { celularLegible, mediosDePago } from "@/lib/medios-de-pago"
 import { restoKwh } from "@/lib/prorrateo"
 
+import { ConsumoReciente } from "./consumo-reciente"
 import { CopiarNumero } from "./copiar"
 
 const soles = new Intl.NumberFormat("es-PE", {
@@ -57,6 +58,7 @@ export function DocumentoEstado({
     family,
     charges,
     medicion,
+    consumo,
     payments,
     carriedDebt,
     chargesTotal,
@@ -234,6 +236,8 @@ export function DocumentoEstado({
       </section>
 
       {balance > 0 ? <CuandoYComoPagar estado={estado} /> : null}
+
+      {consumo ? <ConsumoReciente {...consumo} /> : null}
 
       <footer className="border-t pt-4 text-xs text-muted-foreground">
         Documento generado el {generatedDate.format(new Date())} · Consumo de{" "}

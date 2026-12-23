@@ -1,6 +1,7 @@
 import { cache } from "react"
 
 import { leerComoPagar } from "@/lib/como-pagar"
+import { consumoReciente } from "@/lib/consumo"
 import { deudasPorMes, vieneDeAntes } from "@/lib/deudas"
 import { CAMPOS_DE_FOTO, lugarDeSuMedicion } from "@/lib/fotos"
 import { ChargeStatus } from "@/lib/generated/prisma/enums"
@@ -37,6 +38,7 @@ export const cargarEstadoDeCuenta = cache(
         where: { periodId, familyId },
         select: {
           id: true,
+          serviceId: true,
           kwh: true,
           percentage: true,
           amount: true,
@@ -59,9 +61,11 @@ export const cargarEstadoDeCuenta = cache(
 
     if (!period || !family) return null
 
-    const [deudas, medicion, comoPagar] = await Promise.all([
+    const medido = charges.find((c) => c.kwh !== null)
+    const [deudas, medicion, meses, comoPagar] = await Promise.all([
       deudasPorMes([familyId], period),
       medicionDe(periodId, family),
+      medido ? consumoReciente(familyId, medido.serviceId, period) : null,
       leerComoPagar(),
     ])
     const deuda = deudas.get(familyId)
@@ -71,6 +75,8 @@ export const cargarEstadoDeCuenta = cache(
       family,
       charges,
       medicion,
+      consumo:
+        medido && meses ? { meses, unidad: medido.service.unit ?? "" } : null,
       comoPagar,
       payments,
       carriedDebt: Number(statement?.carriedDebt ?? 0),
