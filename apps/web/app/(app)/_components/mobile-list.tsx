@@ -34,7 +34,7 @@ export function MobileListItem({
   leading?: ReactNode
   title: ReactNode
   meta?: ReactNode
-  value: ReactNode
+  value?: ReactNode
   valueMeta?: ReactNode
   action?: ReactNode
 }) {
@@ -54,12 +54,16 @@ export function MobileListItem({
           </div>
         ) : null}
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-0.5">
-        <div className="text-sm font-semibold tabular-nums">{value}</div>
-        {valueMeta ? (
-          <div className="text-xs text-muted-foreground">{valueMeta}</div>
-        ) : null}
-      </div>
+      {value || valueMeta ? (
+        <div className="flex shrink-0 flex-col items-end gap-0.5">
+          {value ? (
+            <div className="text-sm font-semibold tabular-nums">{value}</div>
+          ) : null}
+          {valueMeta ? (
+            <div className="text-xs text-muted-foreground">{valueMeta}</div>
+          ) : null}
+        </div>
+      ) : null}
       {action ? <div className="-mr-1.5 shrink-0">{action}</div> : null}
     </li>
   )
