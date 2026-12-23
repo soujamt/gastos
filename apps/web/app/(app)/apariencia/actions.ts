@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma"
 
 export type AparienciaState = { error?: string; ok?: boolean } | undefined
 
-/** Guarda el color del sistema para todos. Solo lo cambia un administrador. */
+/** Guarda el tema o color del sistema para todos: solo un administrador. */
 export async function guardarColorSistema(
   _prev: AparienciaState,
   formData: FormData
@@ -20,7 +20,7 @@ export async function guardarColorSistema(
     .trim()
     .toLowerCase()
   if (!esColorValido(valor)) {
-    return { error: "Elige una de las paletas o un color #RRGGBB válido." }
+    return { error: "Elige un tema, un color de la lista o un #RRGGBB válido." }
   }
 
   try {
@@ -32,11 +32,12 @@ export async function guardarColorSistema(
   } catch {
     return {
       error:
-        "No se pudo guardar el color. Si es la primera vez, falta aplicar la migración de la base; vuelve a intentarlo después.",
+        "No se pudo guardar. Si es la primera vez, falta aplicar la migración de la base; vuelve a intentarlo después.",
     }
   }
 
-  await flash("success", "Color del sistema guardado", paletaDe(valor).nombre)
+  const { nombre, tema } = paletaDe(valor)
+  await flash("success", tema ? "Tema guardado" : "Color guardado", nombre)
   revalidatePath("/", "layout")
   return { ok: true }
 }

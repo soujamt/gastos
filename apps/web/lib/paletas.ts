@@ -1,16 +1,19 @@
+import { TEMAS } from "./temas"
+
 /**
  * Color del sistema: las paletas elegibles en Apariencia y el color libre.
  * Es un módulo puro (sin servidor): lo usan el layout raíz, que pinta el color
  * guardado, y la página de Apariencia, que lo previsualiza antes de guardar.
  *
- * Cada paleta da cuatro colores por tema, los que usan los componentes:
+ * Cada paleta da cuatro colores por modo, los que usan los componentes:
  * --primary (relleno de botones), --primary-foreground (su texto),
  * --ring (anillo de foco) y --primary-text (el color como texto o icono).
  * Las cerradas vienen de oti-app con el contraste resuelto (texto del botón
  * 4.5:1, anillo 3:1); Lima es el #89F051 de GastosFam.
  *
- * Un tema completo (Coral) trae además su ambiente: el fondo, sus luces y el
- * rojo de alerta. Con los demás, el fondo es el de globals.css.
+ * Un tema combinado (lib/temas.ts) cambia además el fondo, sus luces, la
+ * tarjeta principal y el rojo de alerta. Con los colores solos, eso es lo de
+ * globals.css.
  */
 
 export type ColoresPaleta = {
@@ -20,16 +23,28 @@ export type ColoresPaleta = {
   acento: string
 }
 
-/** Lo que un tema completo cambia además del color, en un modo. */
+/** Lo que un tema combinado cambia además del color, en un modo. */
 export type Ambiente = {
   /** --background, en hex: también pinta la barra del navegador. */
   fondo: string
-  /** --ambient-2 y --ambient-3: las luces quietas detrás del vidrio. */
-  luces: [string, string]
-  /** --orb-2 y --orb-3: los orbes del ingreso. */
-  orbes: [string, string]
+  /**
+   * --ambient-1 a 3: las luces quietas detrás del vidrio, arriba a la
+   * izquierda, arriba a la derecha y abajo.
+   */
+  luces: [string, string, string]
+  /** --orb-1 a 3: los orbes del ingreso. */
+  orbes: [string, string, string]
   /** --destructive: deudas y errores, lejos del color si se le parece. */
   alerta: string
+}
+
+export type Tema = {
+  claro: Ambiente
+  oscuro: Ambiente
+  /** --hero: la tarjeta principal del dashboard. Si falta, sale del color. */
+  tarjeta?: string
+  /** --glass-tint: croma y tono de los vidrios oscuros. Si falta, el de siempre. */
+  vidrio?: string
 }
 
 export type Paleta = {
@@ -40,10 +55,8 @@ export type Paleta = {
   oscuro: ColoresPaleta
   /** Color libre al que se le movió la luminosidad para que su texto se lea. */
   ajustado?: boolean
-  /** Solo un tema completo. */
-  ambiente?: { claro: Ambiente; oscuro: Ambiente }
-  /** El círculo de Apariencia, si debe mostrar más que el color. */
-  muestra?: string
+  /** Solo un tema combinado. */
+  tema?: Tema
   /** Una línea bajo el nombre en Apariencia. */
   nota?: string
 }
@@ -72,10 +85,12 @@ function media(
   }
 }
 
-export const PALETAS: Paleta[] = [
+/** Solo el color; el primero es el predeterminado. */
+export const COLORES: Paleta[] = [
   {
-    valor: "lima",
+    valor: COLOR_PREDETERMINADO,
     nombre: "Lima",
+    nota: "Original",
     claro: {
       primario: "oklch(0.861 0.216 136.5)",
       texto: "oklch(0.2 0.03 140)",
@@ -180,44 +195,6 @@ export const PALETAS: Paleta[] = [
     ),
   },
   {
-    // Coral Velvet: crema #FFF3E6, durazno #FFC6A8, coral #FF7B6B y
-    // terracota. El coral no deja leer texto blanco encima (2.5:1): el botón
-    // lleva tinta café y, como texto en claro, el coral baja a terracota.
-    valor: "coral",
-    nombre: "Coral",
-    nota: "Fondo cálido",
-    muestra:
-      "linear-gradient(135deg, oklch(0.733 0.164 28.7) 50%, oklch(0.87 0.077 49) 50%)",
-    claro: {
-      primario: "oklch(0.733 0.164 28.7)",
-      texto: "oklch(0.2 0.04 30)",
-      anillo: "oklch(0.6 0.16 30)",
-      acento: "oklch(0.48 0.125 32)",
-    },
-    oscuro: {
-      primario: "oklch(0.733 0.164 28.7)",
-      texto: "oklch(0.2 0.04 30)",
-      anillo: "oklch(0.733 0.164 28.7)",
-      acento: "oklch(0.733 0.164 28.7)",
-    },
-    // El rojo de siempre tiene casi el tono del coral (27° y 29°): aquí las
-    // deudas y los errores pasan a carmesí para no confundirse con «Guardar».
-    ambiente: {
-      claro: {
-        fondo: "#fff3e6",
-        luces: ["oklch(0.87 0.077 49 / 0.5)", "oklch(0.733 0.164 28.7 / 0.24)"],
-        orbes: ["oklch(0.87 0.077 49)", "oklch(0.9 0.07 65)"],
-        alerta: "oklch(0.5 0.2 12)",
-      },
-      oscuro: {
-        fondo: "#110b08",
-        luces: ["oklch(0.42 0.11 35 / 0.32)", "oklch(0.38 0.11 20 / 0.28)"],
-        orbes: ["oklch(0.4 0.12 30)", "oklch(0.42 0.09 55)"],
-        alerta: "oklch(0.71 0.18 10)",
-      },
-    },
-  },
-  {
     valor: "naranja",
     nombre: "Naranja",
     ...media(
@@ -244,6 +221,20 @@ export const PALETAS: Paleta[] = [
     },
   },
 ]
+
+const PALETAS = [...COLORES, ...TEMAS]
+
+/** El fondo y las luces de globals.css, para lo que se pinta fuera de él. */
+const AMBIENTE_BASE = {
+  claro: {
+    fondo: "#f3f6fa",
+    luces: ["oklch(0.82 0.1 245 / 0.4)", "oklch(0.85 0.09 330 / 0.32)"],
+  },
+  oscuro: {
+    fondo: "#0a0c11",
+    luces: ["oklch(0.45 0.14 260 / 0.4)", "oklch(0.42 0.14 320 / 0.3)"],
+  },
+}
 
 // ─────────────── Color libre (#rrggbb) ───────────────
 
@@ -376,35 +367,61 @@ const variables = (c: ColoresPaleta) =>
 const variablesFondo = (a: Ambiente) =>
   `--background:${a.fondo};--destructive:${a.alerta};`
 
-const variablesLuces = (a: Ambiente) =>
-  `--ambient-2:${a.luces[0]};--ambient-3:${a.luces[1]};--orb-2:${a.orbes[0]};--orb-3:${a.orbes[1]};`
+const variablesLuces = ({ luces, orbes }: Ambiente) =>
+  luces.map((luz, i) => `--ambient-${i + 1}:${luz};`).join("") +
+  orbes.map((orbe, i) => `--orb-${i + 1}:${orbe};`).join("")
+
+/** Lo que no cambia con el modo. */
+const variablesTema = ({ tarjeta, vidrio }: Tema) =>
+  (tarjeta ? `--hero:${tarjeta};` : "") +
+  (vidrio ? `--glass-tint:${vidrio};` : "")
 
 /**
  * El CSS que pinta un color del sistema. Con el predeterminado no hace falta
  * nada: ya está en globals.css. Los selectores llevan `html` para ganarle a
  * los de globals.css sin depender del orden, y `.dark` cubre también la barra
- * lateral, que vive en su propio ámbito oscuro. Las luces de un tema completo
+ * lateral, que vive en su propio ámbito oscuro. Las luces de un tema combinado
  * siguen al modo de la página, no a ese ámbito: van en `html:root.dark`. Lo
  * oscuro es solo de pantalla, como en globals.css: se imprime en claro.
  */
 export function estilosDe(valor: string | null | undefined): string {
   if (!valor || valor === COLOR_PREDETERMINADO) return ""
-  const { claro, oscuro, ambiente } = paletaDe(valor)
-  if (!ambiente) {
+  const { claro, oscuro, tema } = paletaDe(valor)
+  if (!tema) {
     return `html:root{${variables(claro)}}@media not print{html.dark,html .dark{${variables(oscuro)}}}`
   }
   return (
-    `html:root{${variables(claro)}${variablesFondo(ambiente.claro)}${variablesLuces(ambiente.claro)}}` +
-    `@media not print{html.dark,html .dark{${variables(oscuro)}${variablesFondo(ambiente.oscuro)}}` +
-    `html:root.dark{${variablesLuces(ambiente.oscuro)}}}`
+    `html:root{${variables(claro)}${variablesFondo(tema.claro)}${variablesLuces(tema.claro)}${variablesTema(tema)}}` +
+    `@media not print{html.dark,html .dark{${variables(oscuro)}${variablesFondo(tema.oscuro)}}` +
+    `html:root.dark{${variablesLuces(tema.oscuro)}}}`
   )
 }
 
 /** El color de la barra del navegador: el fondo de la app en cada modo. */
 export function barraDelNavegador(valor: string | null | undefined) {
-  const ambiente = paletaDe(valor).ambiente
+  const { tema } = paletaDe(valor)
   return {
-    claro: ambiente?.claro.fondo ?? "#f3f6fa",
-    oscuro: ambiente?.oscuro.fondo ?? "#0a0c11",
+    claro: (tema ?? AMBIENTE_BASE).claro.fondo,
+    oscuro: (tema ?? AMBIENTE_BASE).oscuro.fondo,
+  }
+}
+
+/**
+ * Los colores de una miniatura de Apariencia: la app con esa paleta en un
+ * modo, sin aplicarla. Las dos luces son las de la derecha: la otra queda
+ * detrás de la barra lateral.
+ */
+export function coloresDeMiniatura(paleta: Paleta, modo: "claro" | "oscuro") {
+  const { primario } = paleta[modo]
+  const { fondo, luces } = (paleta.tema ?? AMBIENTE_BASE)[modo]
+  return {
+    primario,
+    fondo,
+    luces: luces.slice(-2),
+    tarjeta:
+      paleta.tema?.tarjeta ??
+      `color-mix(in oklch, ${primario} 28%, oklch(0.18 0 0))`,
+    barra: `oklch(${modo === "claro" ? 0.2 : 0.24} ${paleta.tema?.vidrio ?? "0.012 265"})`,
+    marca: paleta.oscuro.primario,
   }
 }

@@ -142,7 +142,10 @@
      arriba, sombra interna abajo) + sombra de profundidad. Tres pesos:
      tarjetas (glass), menús y diálogos (glass-overlay, más opaco y
      espeso) y controles (glass-control, liviano). La barra lateral es
-     vidrio ahumado (glass-smoke), oscuro en ambos temas. */
+     vidrio ahumado (glass-smoke), oscuro en ambos temas.
+     --glass-tint es la croma y el tono de los vidrios oscuros: un tema
+     combinado (Apariencia) los tiñe cambiando solo ese dato. */
+  --glass-tint: 0.012 265;
   --glass-fill: oklch(1 0 0 / 0.56);
   --glass-fill-strong: oklch(1 0 0 / 0.8);
   --glass-fill-control: oklch(1 0 0 / 0.55);
@@ -164,7 +167,7 @@
   --glass-saturate: 175%;
   /* Denso a propósito: el gris secundario de la barra pasa AA aunque
      detrás haya una luz clara. */
-  --glass-smoke: oklch(0.17 0.012 265 / 0.88);
+  --glass-smoke: oklch(0.17 var(--glass-tint) / 0.88);
   /* Campos de texto: casi opacos, para leer bien lo que se escribe. */
   --field: oklch(1 0 0 / 0.68);
   /* Fondo de la app: tres luces suaves detrás del vidrio. La primera sale del
@@ -226,10 +229,10 @@
     --elevation-overlay:
       0 0 0 1px oklch(1 0 0 / 0.1), 0 24px 48px -12px oklch(0 0 0 / 0.6);
     --elevation-panel: 0 0 0 1px oklch(1 0 0 / 0.06);
-    --glass-fill: oklch(0.25 0.012 265 / 0.5);
-    --glass-fill-strong: oklch(0.23 0.012 265 / 0.82);
+    --glass-fill: oklch(0.25 var(--glass-tint) / 0.5);
+    --glass-fill-strong: oklch(0.23 var(--glass-tint) / 0.82);
     --glass-fill-control: oklch(1 0 0 / 0.07);
-    --glass-fill-soft: oklch(0.25 0.012 265 / 0.3);
+    --glass-fill-soft: oklch(0.25 var(--glass-tint) / 0.3);
     --glass-lens: oklch(1 0 0 / 0.14);
     --glass-rim: oklch(1 0 0 / 0.1);
     --glass-highlight: oklch(1 0 0 / 0.16);
@@ -259,7 +262,7 @@
      los de fondo oscuro), así que su humo se define solo en la raíz: en el
      tema oscuro de la página es más claro que el fondo para que se distinga. */
   :root.dark {
-    --glass-smoke: oklch(0.215 0.012 265 / 0.62);
+    --glass-smoke: oklch(0.215 var(--glass-tint) / 0.62);
   }
 }
 
@@ -463,7 +466,7 @@
     --glass-fill-control: var(--card);
     --glass-fill-soft: var(--card);
     --glass-sheen: transparent;
-    --glass-smoke: oklch(0.17 0.012 265);
+    --glass-smoke: oklch(0.17 var(--glass-tint));
     --glass-blur: 0px;
     --glass-saturate: 100%;
     --field: var(--card);
@@ -482,7 +485,7 @@
     --glass-fill-soft: var(--card);
     --glass-sheen: transparent;
     --glass-rim: color-mix(in oklch, var(--foreground) 45%, transparent);
-    --glass-smoke: oklch(0.17 0.012 265);
+    --glass-smoke: oklch(0.17 var(--glass-tint));
     --field: var(--card);
   }
 }
@@ -497,9 +500,9 @@
     --glass-fill-soft: oklch(1 0 0 / 0.7);
   }
   .dark {
-    --glass-fill: oklch(0.23 0.012 265 / 0.9);
+    --glass-fill: oklch(0.23 var(--glass-tint) / 0.9);
     --glass-fill-control: oklch(1 0 0 / 0.1);
-    --glass-fill-soft: oklch(0.23 0.012 265 / 0.8);
+    --glass-fill-soft: oklch(0.23 var(--glass-tint) / 0.8);
   }
 }
 

@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 }
 
 // La barra del navegador (y la de estado, instalada) toma el fondo de la app,
-// que un tema completo como Coral entibia.
+// que cada tema combinado tiñe a su manera.
 export async function generateViewport(): Promise<Viewport> {
   const barra = barraDelNavegador(await leerColorSistema())
   return {
@@ -58,8 +58,9 @@ export default async function RootLayout({
       )}
     >
       <body>
-        {/* El color del sistema elegido en Apariencia; la página lo reescribe
-            para previsualizar antes de guardar. Vacío con el predeterminado. */}
+        {/* El tema o color del sistema elegido en Apariencia; la página lo
+            reescribe para previsualizar antes de guardar. Vacío con el
+            predeterminado. */}
         <style
           id="estilos-apariencia"
           dangerouslySetInnerHTML={{ __html: estilosDe(colorSistema) }}
