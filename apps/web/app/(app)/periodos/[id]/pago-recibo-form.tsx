@@ -52,19 +52,6 @@ export function PagoReciboForm({
       ) : null}
 
       <div className="flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:justify-end">
-        {pagadoEl ? (
-          <Button
-            type="submit"
-            name="quitar"
-            value="1"
-            formNoValidate
-            variant="ghost"
-            disabled={pending}
-            className="text-destructive sm:mr-auto"
-          >
-            Quitar el pago
-          </Button>
-        ) : null}
         <DialogClose
           ref={closeRef}
           render={<Button type="button" variant="outline" />}
@@ -74,6 +61,20 @@ export function PagoReciboForm({
         <Button type="submit" disabled={pending}>
           {pending ? "Guardando…" : "Guardar"}
         </Button>
+        {/* Enter usa el primer botón de envío: tiene que ser Guardar, no este. */}
+        {pagadoEl ? (
+          <Button
+            type="submit"
+            name="quitar"
+            value="1"
+            formNoValidate
+            variant="ghost"
+            disabled={pending}
+            className="order-first text-destructive sm:mr-auto"
+          >
+            Quitar el pago
+          </Button>
+        ) : null}
       </div>
     </form>
   )
