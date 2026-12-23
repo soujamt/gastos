@@ -430,7 +430,7 @@ export function AparienciaForm({
                   const elegido = borrador === paleta.valor
                   const nota =
                     paleta.valor === COLOR_PREDETERMINADO
-                      ? "Predeterminado"
+                      ? "Original"
                       : paleta.nota
                   return (
                     <Opcion
@@ -503,7 +503,7 @@ export function AparienciaForm({
                         libre && "font-mono"
                       )}
                     >
-                      {libre ? borrador.toUpperCase() : "Cualquier color"}
+                      {libre ? borrador.toUpperCase() : "A tu gusto"}
                     </span>
                   </span>
                 </Opcion>
