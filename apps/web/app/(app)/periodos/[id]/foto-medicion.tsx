@@ -32,7 +32,7 @@ export function FotoMedicion({
   foto = null,
   onFecha,
   enTabla = false,
-  className,
+  soloVer = false,
 }: {
   periodId: number
   serviceId: number
@@ -44,7 +44,8 @@ export function FotoMedicion({
   onFecha?: (fecha: string) => void
   /** En la tabla de lecturas queda en un cuadro; en el celular, una fila. */
   enTabla?: boolean
-  className?: string
+  /** Mes cerrado: la foto se ve, pero no se sube, cambia ni elimina. */
+  soloVer?: boolean
 }) {
   const botonRef = useRef<HTMLButtonElement>(null)
   const archivoRef = useRef<HTMLInputElement>(null)
@@ -104,6 +105,8 @@ export function FotoMedicion({
     })
   }
 
+  if (soloVer && !foto) return null
+
   const texto = ocupada ? "Guardando…" : foto ? "Ver foto" : "Subir foto"
 
   return (
@@ -123,8 +126,7 @@ export function FotoMedicion({
           enTabla
             ? "h-11 w-full px-2 sm:size-9 sm:justify-center sm:p-0"
             : "h-9 px-2.5",
-          foto && (enTabla ? "max-sm:border-border max-sm:pl-1" : "pl-0.5"),
-          className
+          foto && (enTabla ? "max-sm:border-border max-sm:pl-1" : "pl-0.5")
         )}
       >
         {ocupada ? (
@@ -164,21 +166,23 @@ export function FotoMedicion({
             onOpenChange={setAbierta}
             finalFocus={botonRef}
           >
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setConfirmando(true)}
-                className="mr-auto text-destructive hover:bg-destructive/10 hover:text-destructive"
-              >
-                <IconoEliminar />
-                Eliminar
-              </Button>
-              <Button type="button" variant="outline" onClick={elegir}>
-                <IconoSubirFoto />
-                Cambiar foto
-              </Button>
-            </div>
+            {soloVer ? null : (
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setConfirmando(true)}
+                  className="mr-auto text-destructive hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <IconoEliminar />
+                  Eliminar
+                </Button>
+                <Button type="button" variant="outline" onClick={elegir}>
+                  <IconoSubirFoto />
+                  Cambiar foto
+                </Button>
+              </div>
+            )}
           </VisorFoto>
           <ConfirmDelete
             title="¿Eliminar la foto?"

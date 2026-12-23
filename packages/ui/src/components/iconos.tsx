@@ -34,6 +34,7 @@ import { InfoCircle } from "reicon-react/icons/InfoCircle"
 import { Invoice } from "reicon-react/icons/Invoice"
 import { Loader } from "reicon-react/icons/Loader"
 import { LockKeyhole } from "reicon-react/icons/LockKeyhole"
+import { LockKeyholeOpen } from "reicon-react/icons/LockKeyholeOpen"
 import { Logout2 } from "reicon-react/icons/Logout2"
 import { Magnifier } from "reicon-react/icons/Magnifier"
 import { Menu2 } from "reicon-react/icons/Menu2"
@@ -144,6 +145,7 @@ export const IconoLista = relleno(BillList, "Lista")
 // Cuenta y tema
 export const IconoCorreo = relleno(Envelope, "Correo")
 export const IconoCandado = relleno(LockKeyhole, "Candado")
+export const IconoCandadoAbierto = relleno(LockKeyholeOpen, "CandadoAbierto")
 export const IconoOjo = relleno(Eye, "Ojo")
 export const IconoOjoTachado = relleno(EyeSlash, "OjoTachado")
 export const IconoSol = relleno(Sun, "Sol")

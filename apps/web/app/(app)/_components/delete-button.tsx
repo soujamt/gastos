@@ -20,12 +20,22 @@ const AVISO =
   "Esta acción no se puede deshacer y el registro dejará de estar disponible."
 
 /** Botón de eliminar de una fila: confirma y envía el formulario que lo rodea. */
-export function DeleteButton({ confirmText }: { confirmText?: string }) {
+export function DeleteButton({
+  title,
+  confirmText,
+  impedido,
+}: {
+  title?: string
+  confirmText?: string
+  impedido?: boolean
+}) {
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   return (
     <ConfirmDelete
+      title={title}
       confirmText={confirmText}
+      impedido={impedido}
       onConfirm={() => triggerRef.current?.closest("form")?.requestSubmit()}
     >
       <AlertDialogTrigger
@@ -50,6 +60,7 @@ export function DeleteButton({ confirmText }: { confirmText?: string }) {
 export function ConfirmDelete({
   title = "¿Eliminar registro?",
   confirmText = AVISO,
+  impedido = false,
   onConfirm,
   open,
   onOpenChange,
@@ -58,6 +69,8 @@ export function ConfirmDelete({
 }: {
   title?: string
   confirmText?: string
+  /** No se puede eliminar: el texto dice por qué y solo queda cerrar. */
+  impedido?: boolean
   onConfirm: () => void
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -84,19 +97,21 @@ export function ConfirmDelete({
             <AlertDialogClose
               render={<Button variant="outline" type="button" />}
             >
-              Cancelar
+              {impedido ? "Entendido" : "Cancelar"}
             </AlertDialogClose>
-            <AlertDialogClose
-              render={
-                <Button
-                  type="button"
-                  variant="destructive"
-                  onClick={onConfirm}
-                />
-              }
-            >
-              Sí, eliminar
-            </AlertDialogClose>
+            {impedido ? null : (
+              <AlertDialogClose
+                render={
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={onConfirm}
+                  />
+                }
+              >
+                Sí, eliminar
+              </AlertDialogClose>
+            )}
           </div>
         </AlertDialogPopup>
       </AlertDialogPortal>

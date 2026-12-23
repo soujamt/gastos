@@ -15,3 +15,11 @@ export const etiquetaCampo =
 
 /** Campos más altos en el celular: mejor blanco para el dedo. */
 export const campoTabla = "h-9 max-sm:h-11"
+
+/** Sin las flechas del campo numérico: su lugar lo ocupa el candado. */
+export const sinFlechas =
+  "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+
+/** Un campo que no se escribe se ve como los demás de solo lectura. */
+export const soloLectura =
+  "read-only:border-dashed read-only:bg-transparent read-only:shadow-none dark:read-only:bg-transparent"

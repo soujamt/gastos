@@ -18,7 +18,12 @@ import { cn } from "@workspace/ui/lib/utils"
 import { splitEqually } from "@/lib/prorrateo"
 
 import type { OtherChargesState, saveOtherCharges } from "../actions"
-import { campoTabla, etiquetaCampo, filaTarjeta } from "./tarjetas-movil"
+import {
+  campoTabla,
+  etiquetaCampo,
+  filaTarjeta,
+  soloLectura,
+} from "./tarjetas-movil"
 
 type FamilyRow = { id: number; name: string }
 type ServiceRow = { id: number; name: string; type: string }
@@ -62,6 +67,7 @@ export function OtherChargesForm({
   families,
   services,
   initial,
+  cerrado,
 }: {
   action: (
     prev: OtherChargesState,
@@ -70,6 +76,8 @@ export function OtherChargesForm({
   families: FamilyRow[]
   services: ServiceRow[]
   initial: OtherChargesInitial
+  /** El mes está cerrado: todo se ve y nada se cambia. */
+  cerrado: boolean
 }) {
   const [state, formAction, pending] = useActionState(action, undefined)
 
@@ -169,10 +177,12 @@ export function OtherChargesForm({
             <p className="text-sm font-medium">
               Total a dividir en partes iguales
             </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Ingresa el monto del recibo y se reparte entre las{" "}
-              {families.length} familias, sin perder céntimos.
-            </p>
+            {cerrado ? null : (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Ingresa el monto del recibo y se reparte entre las{" "}
+                {families.length} familias, sin perder céntimos.
+              </p>
+            )}
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {equal.map((s) => (
@@ -186,6 +196,7 @@ export function OtherChargesForm({
                 step="0.01"
                 min="0"
                 inputMode="decimal"
+                readOnly={cerrado}
                 value={equalTotals[s.id] ?? ""}
                 onChange={(e) =>
                   setEqualTotals((prev) => ({
@@ -199,7 +210,7 @@ export function OtherChargesForm({
         </div>
       ) : null}
 
-      {perFamily.length > 0 ? (
+      {perFamily.length > 0 && !cerrado ? (
         <div
           role="group"
           aria-labelledby={idMismoMonto}
@@ -331,6 +342,7 @@ export function OtherChargesForm({
                     type="number"
                     step="0.01"
                     placeholder="0.00"
+                    readOnly={cerrado}
                     value={debts[fam.id] ?? ""}
                     onChange={(e) =>
                       setDebts((prev) => ({
@@ -338,7 +350,7 @@ export function OtherChargesForm({
                         [fam.id]: e.target.value,
                       }))
                     }
-                    className={campoTabla}
+                    className={cn(campoTabla, soloLectura)}
                   />
                 </TableCell>
                 {perFamily.map((s) => {
@@ -360,6 +372,7 @@ export function OtherChargesForm({
                         min="0"
                         inputMode="decimal"
                         placeholder="0.00"
+                        readOnly={cerrado}
                         value={charges[key] ?? ""}
                         onChange={(e) => {
                           setCharges((prev) => ({
@@ -371,6 +384,7 @@ export function OtherChargesForm({
                         }}
                         className={cn(
                           campoTabla,
+                          soloLectura,
                           "transition-[color,background-color,border-color,box-shadow] duration-700 ease-out",
                           resaltado?.serviceId === s.id &&
                             "border-primary/60 bg-primary/10 duration-150 dark:bg-primary/15"
@@ -394,13 +408,15 @@ export function OtherChargesForm({
         </Table>
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        La deuda anterior es lo que la familia arrastra de meses previos. Deja
-        un monto vacío o en 0 para no cobrar ese servicio en este período.
-        {equal.length > 0
-          ? " Las columnas en partes iguales se calculan solas a partir del total."
-          : ""}
-      </p>
+      {cerrado ? null : (
+        <p className="text-xs text-muted-foreground">
+          La deuda anterior es lo que la familia arrastra de meses previos. Deja
+          un monto vacío o en 0 para no cobrar ese servicio en este período.
+          {equal.length > 0
+            ? " Las columnas en partes iguales se calculan solas a partir del total."
+            : ""}
+        </p>
+      )}
 
       {state?.error ? (
         <p
@@ -410,11 +426,13 @@ export function OtherChargesForm({
           {state.error}
         </p>
       ) : null}
-      <div>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Guardando…" : "Guardar cargos y deuda"}
-        </Button>
-      </div>
+      {cerrado ? null : (
+        <div>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Guardando…" : "Guardar cargos y deuda"}
+          </Button>
+        </div>
+      )}
     </form>
   )
 }

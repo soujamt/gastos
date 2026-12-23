@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { requireAdmin } from "@/lib/auth-guards"
+import { motivoDeCierre } from "@/lib/candado"
 import { constanciasDePago } from "@/lib/constancias"
 import { fechaDeCalendario, hoyEnLima } from "@/lib/fechas"
 import { flash } from "@/lib/flash"
@@ -15,6 +16,7 @@ import {
   ServiceType,
 } from "@/lib/generated/prisma/enums"
 import { monthLabels } from "@/lib/labels"
+import { lecturasPrevias, medidorPrevio } from "@/lib/lecturas"
 import { nextPeriodOf, previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
 import { computeShares, restoKwh, splitEqually } from "@/lib/prorrateo"
@@ -158,6 +160,9 @@ export async function updatePeriod(
   }
   const { year, month, days, status } = parsed.data
 
+  const cerrado = await motivoDeCierre(id)
+  if (cerrado) return { error: cerrado }
+
   const clash = await prisma.period.findFirst({
     where: { year, month, NOT: { id } },
   })
@@ -177,16 +182,24 @@ export async function deletePeriod(formData: FormData) {
   const id = Number(formData.get("id"))
   if (!Number.isInteger(id)) return
 
-  try {
+  const period = await prisma.period.findUnique({
+    where: { id },
+    select: { label: true, _count: { select: { payments: true } } },
+  })
+  if (!period) return
+
+  // La base borra con el mes todo lo suyo, pagos incluidos: por eso un mes
+  // cerrado o con plata recibida no se elimina.
+  const motivo =
+    (await motivoDeCierre(id)) ??
+    (period._count.payments > 0
+      ? "Tiene pagos registrados. Para borrar el mes, elimina primero sus pagos."
+      : null)
+  if (motivo) {
+    await flash("error", `No se puede eliminar ${period.label}`, motivo)
+  } else {
     await prisma.period.delete({ where: { id } })
-    await flash("success", "Período eliminado")
-  } catch {
-    // El período tiene datos asociados
-    await flash(
-      "error",
-      "No se puede eliminar este período",
-      "Tiene recibos, lecturas, cargos o pagos registrados. Ciérralo en su lugar."
-    )
+    await flash("success", "Período eliminado", period.label)
   }
   revalidatePath("/periodos")
 }
@@ -205,13 +218,19 @@ export async function togglePeriodStatus(periodId: number) {
           : PeriodStatus.OPEN,
     },
   })
-  await flash(
-    "success",
-    period.status === PeriodStatus.OPEN
-      ? "Período cerrado"
-      : "Período reabierto",
-    period.label
-  )
+  if (period.status === PeriodStatus.OPEN) {
+    await flash(
+      "success",
+      `${period.label} cerrado`,
+      "Sus lecturas y cargos ya no cambian. Los pagos se pueden seguir registrando."
+    )
+  } else {
+    await flash(
+      "success",
+      `${period.label} reabierto`,
+      "Ya puedes corregirlo. Ciérralo otra vez al terminar."
+    )
+  }
   revalidatePath(`/periodos/${periodId}`)
   revalidatePath("/periodos")
 }
@@ -227,8 +246,12 @@ function kwhDe(formData: FormData, campo: string): number | null {
   return Number.isInteger(n) && n >= 0 ? n : NaN
 }
 
-// Calcula el prorrateo de un servicio medido (luz) y guarda recibo, lecturas
-// y cargos por familia para el período.
+/**
+ * Calcula el prorrateo de un servicio medido (luz) y guarda recibo, lecturas y
+ * cargos por familia para el período. La lectura anterior es siempre la última
+ * del mes previo, aunque en la pantalla haya otra, salvo que venga marcada como
+ * corregida a mano.
+ */
 export async function saveElectricity(
   periodId: number,
   _prev: ElectricityState,
@@ -244,13 +267,38 @@ export async function saveElectricity(
   )
 
   if (!Number.isInteger(serviceId)) return { error: "Servicio inválido" }
+
+  const [period, cerrado] = await Promise.all([
+    prisma.period.findUnique({ where: { id: periodId } }),
+    motivoDeCierre(periodId),
+  ])
+  if (!period || cerrado) return { error: cerrado ?? "Período inválido" }
+
   if (!(totalAmount > 0)) {
     return { error: "El monto del recibo debe ser mayor a 0" }
   }
 
+  const [previas, principalPrevio] = await Promise.all([
+    lecturasPrevias(serviceId, period),
+    medidorPrevio(serviceId, period),
+  ])
+  /** La lectura anterior que vale: la escrita solo si no hay otra o se corrigió. */
+  const anterior = (
+    campo: string,
+    medidor: number | "principal",
+    previa?: number
+  ) =>
+    previa === undefined || formData.has(`corregida_${medidor}`)
+      ? kwhDe(formData, campo)
+      : previa
+
   const billedKwh = kwhDe(formData, "billedKwh")
   const typedMeterKwh = kwhDe(formData, "totalMeterKwh")
-  const typedMeterPrev = kwhDe(formData, "meterPrev")
+  const typedMeterPrev = anterior(
+    "meterPrev",
+    "principal",
+    principalPrevio?.current
+  )
   const meterCurr = kwhDe(formData, "meterCurr")
   if (
     [billedKwh, typedMeterKwh, typedMeterPrev, meterCurr].some(Number.isNaN)
@@ -296,8 +344,17 @@ export async function saveElectricity(
     kwh: number
   }[] = []
   for (const fam of submetered) {
-    const previous = Number(formData.get(`prev_${fam.id}`) ?? 0)
-    const current = Number(formData.get(`curr_${fam.id}`) ?? 0)
+    const previous =
+      anterior(`prev_${fam.id}`, fam.id, previas.get(fam.id)?.current) ?? 0
+    const current = kwhDe(formData, `curr_${fam.id}`)
+    if (current === null) {
+      return { error: `Falta la lectura actual de ${fam.name}` }
+    }
+    if (Number.isNaN(previous) || Number.isNaN(current)) {
+      return {
+        error: `Las lecturas de ${fam.name} van en números enteros, sin signo`,
+      }
+    }
     if (current < previous) {
       return {
         error: `En ${fam.name} la lectura actual no puede ser menor a la anterior`,
@@ -414,6 +471,8 @@ export async function saveOtherCharges(
   formData: FormData
 ): Promise<OtherChargesState> {
   await requireAdmin()
+  const cerrado = await motivoDeCierre(periodId)
+  if (cerrado) return { error: cerrado }
 
   const [families, services] = await Promise.all([
     prisma.family.findMany({
@@ -657,6 +716,11 @@ export async function carryForwardDebt(periodId: number) {
     )
     return
   }
+  const cerrado = await motivoDeCierre(next.id)
+  if (cerrado) {
+    await flash("error", "No se arrastró el saldo", cerrado)
+    return
+  }
 
   await carryBalances(periodId, next.id)
   await flash(
@@ -682,6 +746,11 @@ export async function pullPreviousBalances(periodId: number) {
       "No hay un período anterior",
       `${period.label} es el primer período: su deuda anterior se escribe a mano.`
     )
+    return
+  }
+  const cerrado = await motivoDeCierre(periodId)
+  if (cerrado) {
+    await flash("error", "No se actualizó la deuda", cerrado)
     return
   }
 

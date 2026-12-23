@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import {
+  IconoCandado,
   IconoCheckCirculo,
   IconoEstadoCuenta,
   IconoMensajeCobro,
@@ -30,6 +31,7 @@ import { diaDeCalendario } from "@/lib/fechas"
 import { aFoto, CAMPOS_DE_FOTO } from "@/lib/fotos"
 import { ServiceType } from "@/lib/generated/prisma/enums"
 import { paymentMethodLabels } from "@/lib/labels"
+import { lecturasPrevias, medidorPrevio } from "@/lib/lecturas"
 import { origenDeLaPeticion } from "@/lib/origen"
 import { familiasQuePagan, pagoInicial } from "@/lib/pagos"
 import { previousPeriodOf } from "@/lib/periods"
@@ -54,9 +56,8 @@ import {
 import { PeriodForm } from "../period-form"
 import {
   ElectricityForm,
-  type FotosDelMes,
   type ElectricityInitial,
-  type PreviousMeter,
+  type FotosDelMes,
 } from "./electricity-form"
 import {
   OtherChargesForm,
@@ -194,79 +195,24 @@ export default async function PeriodoWorkspacePage({
 
   const isOpen = period.status === "OPEN"
   const previous = await previousPeriodOf(period.year, period.month)
-  const [earlierReadings, previousStatements, previousBill] = await Promise.all(
-    [
-      service
-        ? prisma.reading.findMany({
-            where: {
-              serviceId: service.id,
-              period: {
-                OR: [
-                  { year: { lt: period.year } },
-                  { year: period.year, month: { lt: period.month } },
-                ],
-              },
-            },
-            select: {
-              familyId: true,
-              current: true,
-              period: { select: { year: true, month: true, label: true } },
-            },
-          })
-        : [],
-      previous
-        ? prisma.statement.findMany({
-            where: { periodId: previous.id },
-            select: { familyId: true, balance: true },
-          })
-        : [],
-      service && previous
-        ? prisma.bill.findUnique({
-            where: {
-              periodId_serviceId: {
-                periodId: previous.id,
-                serviceId: service.id,
-              },
-            },
-            select: { meterCurr: true, readingDate: true },
-          })
-        : null,
-    ]
-  )
-
-  // Lo mismo para el medidor principal, pero solo desde el mes previo: si ese
-  // mes no anotó su lectura, la de más atrás dejaría meses enteros dentro del
-  // consumo de este.
-  const previousMeter: PreviousMeter | null =
-    previous && previousBill?.meterCurr != null
-      ? {
-          label: previous.label,
-          current: previousBill.meterCurr,
-          date: diaDeCalendario(previousBill.readingDate) || null,
-        }
-      : null
-
-  // La lectura anterior de un mes es la lectura actual del último mes con
-  // lectura de esa familia. Se usa para precargarla y para avisar si no cuadra.
-  const previousReadings: Record<number, { label: string; current: number }> =
-    {}
-  const previousIndex: Record<number, number> = {}
-  for (const r of earlierReadings) {
-    const index = r.period.year * 12 + r.period.month
-    if (index > (previousIndex[r.familyId] ?? -1)) {
-      previousIndex[r.familyId] = index
-      previousReadings[r.familyId] = {
-        label: r.period.label,
-        current: r.current,
+  // La lectura anterior sigue a la última de cada medidor. Se precarga en los
+  // meses abiertos; uno cerrado muestra solo lo que tiene guardado.
+  const [previas, previousMeter, previousStatements] = await Promise.all([
+    service ? lecturasPrevias(service.id, period) : new Map<number, never>(),
+    service ? medidorPrevio(service.id, period) : null,
+    previous
+      ? prisma.statement.findMany({
+          where: { periodId: previous.id },
+          select: { familyId: true, balance: true },
+        })
+      : [],
+  ])
+  if (isOpen) {
+    for (const [familyId, previa] of previas) {
+      readingsInitial[familyId] ??= {
+        previous: String(previa.current),
+        current: "",
       }
-    }
-  }
-  const prefilledFrom = new Set<string>()
-  for (const fam of families) {
-    const last = previousReadings[fam.id]
-    if (fam.hasSubmeter && !readingsInitial[fam.id] && last) {
-      readingsInitial[fam.id] = { previous: String(last.current), current: "" }
-      prefilledFrom.add(last.label)
     }
   }
 
@@ -294,7 +240,9 @@ export default async function PeriodoWorkspacePage({
     totalAmount: bill ? bill.totalAmount.toString() : "",
     billedKwh: String(bill?.billedKwh ?? ""),
     issueDate: diaDeCalendario(bill?.issueDate),
-    meterPrev: String(bill?.meterPrev ?? previousMeter?.current ?? ""),
+    meterPrev: String(
+      bill?.meterPrev ?? (isOpen ? previousMeter?.current : null) ?? ""
+    ),
     meterCurr: String(bill?.meterCurr ?? ""),
     readingDate: diaDeCalendario(bill?.readingDate),
     totalMeterKwh: String(bill?.totalKwh ?? ""),
@@ -401,24 +349,26 @@ export default async function PeriodoWorkspacePage({
               {isOpen ? "Cerrar período" : "Reabrir período"}
             </Button>
           </form>
-          <FormDialog
-            title="Editar período"
-            description={`Actualiza la configuración de ${period.label}.`}
-            label="Editar período"
-            mode="custom"
-          >
-            <PeriodForm
-              action={updatePeriod.bind(null, periodId)}
-              submitLabel="Guardar cambios"
-              modal
-              initial={{
-                year: period.year,
-                month: period.month,
-                days: period.days,
-                status: period.status,
-              }}
-            />
-          </FormDialog>
+          {isOpen ? (
+            <FormDialog
+              title="Editar período"
+              description={`Actualiza la configuración de ${period.label}.`}
+              label="Editar período"
+              mode="custom"
+            >
+              <PeriodForm
+                action={updatePeriod.bind(null, periodId)}
+                submitLabel="Guardar cambios"
+                modal
+                initial={{
+                  year: period.year,
+                  month: period.month,
+                  days: period.days,
+                  status: period.status,
+                }}
+              />
+            </FormDialog>
+          ) : null}
         </div>
       </div>
 
@@ -482,6 +432,7 @@ export default async function PeriodoWorkspacePage({
       ) : (
         <SeccionesPeriodo inicial={seccionInicial} pestanas={pestanas}>
           <TabsPanel value="lecturas" keepMounted>
+            {isOpen ? null : <AvisoCerrado mes={period.label} />}
             {service ? (
               <ElectricityForm
                 // Como en Otros cargos: al guardar se rehace con lo que quedó
@@ -493,10 +444,9 @@ export default async function PeriodoWorkspacePage({
                 families={families}
                 initial={initial}
                 fotos={fotos}
-                previousReadings={previousReadings}
+                previousReadings={Object.fromEntries(previas)}
                 previousMeter={previousMeter}
-                prefilledFrom={[...prefilledFrom]}
-                checkContinuity={isOpen}
+                cerrado={!isOpen}
               />
             ) : (
               <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -511,6 +461,7 @@ export default async function PeriodoWorkspacePage({
           </TabsPanel>
 
           <TabsPanel value="cargos" keepMounted>
+            {isOpen ? null : <AvisoCerrado mes={period.label} />}
             {debtMismatches.length > 0 && previous ? (
               <div className="flex flex-col gap-3 rounded-xl bg-amber-500/10 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:text-amber-200">
                 <div>
@@ -553,6 +504,7 @@ export default async function PeriodoWorkspacePage({
                 families={families}
                 services={otherServices}
                 initial={otherInitial}
+                cerrado={!isOpen}
               />
             )}
           </TabsPanel>
@@ -790,6 +742,20 @@ function AccionesEstado({
         <IconoEstadoCuenta />
       </Link>
     </div>
+  )
+}
+
+/** Por qué un mes cerrado no deja escribir, y qué hacer si hay que corregirlo. */
+function AvisoCerrado({ mes }: { mes: string }) {
+  return (
+    <p className="flex gap-3 rounded-xl bg-muted/55 px-4 py-3 text-sm text-pretty text-muted-foreground">
+      <IconoCandado className="mt-0.5 size-4 shrink-0" />
+      <span>
+        <span className="font-medium text-foreground">{mes} está cerrado.</span>{" "}
+        Sus lecturas, fotos y cargos ya no cambian; los pagos se pueden seguir
+        registrando. Si hay que corregir algo, reabre el período.
+      </span>
+    </p>
   )
 }
 

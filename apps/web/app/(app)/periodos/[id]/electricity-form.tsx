@@ -1,9 +1,14 @@
 "use client"
 
 import { Fragment, type ReactNode, useActionState, useState } from "react"
+import { flushSync } from "react-dom"
 
 import { Button } from "@workspace/ui/components/button"
 import { FloatingInput } from "@workspace/ui/components/floating-field"
+import {
+  IconoCandado,
+  IconoCandadoAbierto,
+} from "@workspace/ui/components/iconos"
 import { Input } from "@workspace/ui/components/input"
 import {
   Table,
@@ -15,11 +20,18 @@ import {
 } from "@workspace/ui/components/table"
 import { cn } from "@workspace/ui/lib/utils"
 import { type Foto, type LugarDeFoto, lugarDeFamilia } from "@/lib/fotos"
+import type { LecturaPrevia } from "@/lib/lecturas"
 import { computeShares, restoKwh } from "@/lib/prorrateo"
 
 import type { ElectricityState, saveElectricity } from "../actions"
 import { FotoMedicion } from "./foto-medicion"
-import { campoTabla, etiquetaCampo, filaTarjeta } from "./tarjetas-movil"
+import {
+  campoTabla,
+  etiquetaCampo,
+  filaTarjeta,
+  sinFlechas,
+  soloLectura,
+} from "./tarjetas-movil"
 
 type FamilyRow = { id: number; name: string; hasSubmeter: boolean }
 
@@ -59,9 +71,11 @@ const fechaLarga = new Intl.DateTimeFormat("es-PE", {
   timeZone: "UTC",
 })
 
-type PreviousReading = { label: string; current: number }
 /** La última lectura del medidor principal, con su fecha si se anotó. */
-export type PreviousMeter = PreviousReading & { date: string | null }
+type PreviousMeter = LecturaPrevia & { date: string | null }
+
+/** De qué medidor es una lectura: el de una familia o el que comparten. */
+type Medidor = number | "principal"
 
 /** Las fotos del mes, por lo que muestra cada una. */
 export type FotosDelMes = Partial<Record<LugarDeFoto, Foto>>
@@ -79,7 +93,7 @@ function diasEntre(desde: string, hasta: string) {
  */
 function continuityWarning(
   gap: number,
-  last: PreviousReading,
+  last: LecturaPrevia,
   familyName?: string,
   restoName?: string
 ) {
@@ -95,6 +109,44 @@ function continuityWarning(
     ? `; ${one ? "lo pagaría" : "los pagaría"} ${restoName}`
     : ""
   return `${quedaria} sin cobrar a ${familyName}${payer}.`
+}
+
+/**
+ * El candado de una lectura anterior. Cerrado, sigue a la última del mes previo
+ * y no se escribe; se abre para corregirla (cambiaron el medidor, por ejemplo)
+ * y, al cerrarlo, vuelve a ser la del mes previo.
+ */
+function CandadoLectura({
+  de,
+  previa,
+  corregida,
+  onAlternar,
+  className,
+}: {
+  de: string
+  previa: LecturaPrevia
+  corregida: boolean
+  onAlternar: () => void
+  className?: string
+}) {
+  const Icono = corregida ? IconoCandadoAbierto : IconoCandado
+  const accion = corregida
+    ? `Volver a la lectura de ${previa.label} (${previa.current})`
+    : "Corregir la lectura anterior"
+  return (
+    <button
+      type="button"
+      onClick={onAlternar}
+      aria-label={`${accion}: ${de}`}
+      title={accion}
+      className={cn(
+        "flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        className
+      )}
+    >
+      <Icono className="size-4" />
+    </button>
+  )
 }
 
 /** Aviso de que una lectura anterior no cuadra, con el atajo para corregirla. */
@@ -124,10 +176,9 @@ export function ElectricityForm({
   families,
   initial,
   fotos,
-  previousReadings = {},
-  previousMeter = null,
-  prefilledFrom = [],
-  checkContinuity = false,
+  previousReadings,
+  previousMeter,
+  cerrado,
 }: {
   action: (
     prev: ElectricityState,
@@ -139,13 +190,11 @@ export function ElectricityForm({
   initial: ElectricityInitial
   fotos: FotosDelMes
   /** familyId -> lectura actual del último mes con lectura de esa familia. */
-  previousReadings?: Record<number, PreviousReading>
+  previousReadings: Record<number, LecturaPrevia>
   /** Lectura actual del medidor principal en el mes previo. */
-  previousMeter?: PreviousMeter | null
-  /** Meses de los que se precargó la lectura anterior. */
-  prefilledFrom?: string[]
-  /** Avisar si la lectura anterior no cuadra con el mes previo (períodos abiertos). */
-  checkContinuity?: boolean
+  previousMeter: PreviousMeter | null
+  /** El mes está cerrado: todo se ve y nada se cambia. */
+  cerrado: boolean
 }) {
   const [state, formAction, pending] = useActionState(action, undefined)
 
@@ -162,6 +211,128 @@ export function ElectricityForm({
   )
   const [totalMeterKwh, setTotalMeterKwh] = useState(initial.totalMeterKwh)
   const [readings, setReadings] = useState<ReadingState>(initial.readings)
+
+  /** La última lectura de un medidor, si hay de dónde seguir. */
+  const previaDe = (medidor: Medidor) =>
+    medidor === "principal" ? previousMeter : previousReadings[medidor]
+  // Una lectura anterior guardada que no sigue al mes previo se corrigió a
+  // propósito: empieza con el candado abierto, para no cambiarla al guardar.
+  const [corregidas, setCorregidas] = useState<Set<Medidor>>(
+    () =>
+      new Set(
+        (
+          [
+            ["principal", initial.meterPrev],
+            ...submetered.map((f) => [
+              f.id,
+              initial.readings[f.id]?.previous ?? "",
+            ]),
+          ] as [Medidor, string][]
+        )
+          .filter(([medidor, valor]) => {
+            const previa = previaDe(medidor)
+            return (
+              previa && valor.trim() !== "" && Number(valor) !== previa.current
+            )
+          })
+          .map(([medidor]) => medidor)
+      )
+  )
+
+  function setAnterior(medidor: Medidor, valor: string) {
+    if (medidor === "principal") setMeterPrev(valor)
+    else setReading(medidor, "previous", valor)
+  }
+
+  /** Abre el candado y deja el cursor en el campo, o vuelve al mes previo. */
+  function alternarCandado(medidor: Medidor, campo: string) {
+    const previa = previaDe(medidor)
+    if (!previa) return
+    const abrir = !corregidas.has(medidor)
+    // Ya, y no al terminar el clic: el celular solo abre el teclado si el campo
+    // se puede escribir en el momento de enfocarlo.
+    flushSync(() =>
+      setCorregidas((antes) => {
+        const ahora = new Set(antes)
+        if (abrir) ahora.add(medidor)
+        else ahora.delete(medidor)
+        return ahora
+      })
+    )
+    if (abrir) {
+      const input = document.getElementById(campo) as HTMLInputElement | null
+      input?.focus()
+      input?.select()
+    } else {
+      setAnterior(medidor, String(previa.current))
+    }
+  }
+
+  /** Lo que necesita el campo de una lectura anterior, según su candado. */
+  function candadoDe(
+    medidor: Medidor,
+    de: string,
+    campo: string,
+    className?: string
+  ) {
+    const previa = previaDe(medidor)
+    const conCandado = !cerrado && !!previa
+    const corregida = corregidas.has(medidor)
+    return {
+      readOnly: cerrado || (conCandado && !corregida),
+      boton: conCandado ? (
+        <CandadoLectura
+          de={de}
+          previa={previa}
+          corregida={corregida}
+          onAlternar={() => alternarCandado(medidor, campo)}
+          className={className}
+        />
+      ) : null,
+      // El servidor solo acepta otra lectura anterior si llega esta marca.
+      marca:
+        conCandado && corregida ? (
+          <input type="hidden" name={`corregida_${medidor}`} value="1" />
+        ) : null,
+    }
+  }
+
+  /**
+   * Lo que hay que decir de una lectura anterior con el candado abierto. Si se
+   * acaba de escribir, qué pasa con los kWh de diferencia; si ya estaba
+   * guardada así, solo el dato.
+   */
+  function notaDe(
+    medidor: Medidor,
+    valor: string,
+    guardada: string,
+    familia?: string
+  ) {
+    const previa = previaDe(medidor)
+    if (cerrado || !previa || !corregidas.has(medidor)) return null
+    const escrita = valor.trim() === "" ? NaN : Number(valor)
+    if (!Number.isFinite(escrita) || escrita === previa.current) return null
+    if (valor === guardada) {
+      return (
+        <p className="text-xs whitespace-normal text-muted-foreground">
+          Distinta a la de {previa.label}, que terminó en {previa.current}.
+        </p>
+      )
+    }
+    return (
+      <AvisoLectura
+        valor={previa.current}
+        onUsar={() => setAnterior(medidor, String(previa.current))}
+      >
+        {continuityWarning(
+          escrita - previa.current,
+          previa,
+          familia,
+          resto?.name
+        )}
+      </AvisoLectura>
+    )
+  }
 
   function setReading(
     id: number,
@@ -183,6 +354,7 @@ export function ElectricityForm({
         lugar={lugar}
         titulo={titulo}
         foto={fotos[lugar]}
+        soloVer={cerrado}
         onFecha={
           lugar === "recibo"
             ? undefined
@@ -201,10 +373,6 @@ export function ElectricityForm({
       : null
   const meterKwh =
     meterDiff === null ? num(totalMeterKwh) : Math.max(0, meterDiff)
-  const meterGap =
-    checkContinuity && previousMeter && meterPrev.trim() !== ""
-      ? num(meterPrev) - previousMeter.current
-      : 0
   const dias =
     previousMeter?.date && readingDate
       ? diasEntre(previousMeter.date, readingDate)
@@ -244,6 +412,21 @@ export function ElectricityForm({
   const reciboKwh = num(billedKwh)
   const diferencia = reciboKwh - meterKwh
 
+  const principal = candadoDe("principal", "medidor principal", "meterPrev")
+  // De qué meses vienen las lecturas anteriores que siguen fijas.
+  const mesesPrevios = cerrado
+    ? []
+    : [
+        ...new Set(
+          (["principal", ...submetered.map((f) => f.id)] as Medidor[])
+            .filter((medidor) => !corregidas.has(medidor))
+            .flatMap((medidor) => previaDe(medidor)?.label ?? [])
+        ),
+      ]
+  // En un mes cerrado sin fotos, la columna no diría nada.
+  const conFotos =
+    !cerrado || submetered.some((f) => fotos[lugarDeFamilia(f.id)])
+
   return (
     <form
       action={formAction}
@@ -268,6 +451,7 @@ export function ElectricityForm({
             min="0"
             inputMode="decimal"
             required
+            readOnly={cerrado}
             value={totalAmount}
             onChange={(e) => setTotalAmount(e.target.value)}
           />
@@ -278,6 +462,7 @@ export function ElectricityForm({
             label="kWh que cobra el recibo"
             min="0"
             inputMode="numeric"
+            readOnly={cerrado}
             value={billedKwh}
             onChange={(e) => setBilledKwh(e.target.value)}
           />
@@ -287,6 +472,7 @@ export function ElectricityForm({
             type="date"
             label="Fecha del recibo"
             fixedLabel
+            readOnly={cerrado}
             defaultValue={initial.issueDate}
           />
         </div>
@@ -316,10 +502,13 @@ export function ElectricityForm({
             label="Lectura anterior"
             min="0"
             inputMode="numeric"
+            readOnly={principal.readOnly}
+            end={principal.boton}
             value={meterPrev}
             onChange={(e) => setMeterPrev(e.target.value)}
             boxClassName="min-w-0"
           />
+          {principal.marca}
           <FloatingInput
             id="meterCurr"
             name="meterCurr"
@@ -327,6 +516,7 @@ export function ElectricityForm({
             label="Lectura actual"
             min="0"
             inputMode="numeric"
+            readOnly={cerrado}
             value={meterCurr}
             onChange={(e) => setMeterCurr(e.target.value)}
             error={
@@ -342,6 +532,7 @@ export function ElectricityForm({
             type="date"
             label="Fecha de lectura"
             fixedLabel
+            readOnly={cerrado}
             value={readingDate}
             onChange={(e) => setReadingDate(e.target.value)}
             // En media fila de un celular angosto la fecha sale cortada.
@@ -354,20 +545,13 @@ export function ElectricityForm({
             label="Consumo (kWh)"
             min="0"
             inputMode="numeric"
-            readOnly={meterDiff !== null}
+            readOnly={cerrado || meterDiff !== null}
             value={meterDiff !== null ? String(meterKwh) : totalMeterKwh}
             onChange={(e) => setTotalMeterKwh(e.target.value)}
             boxClassName="min-w-0 min-[340px]:max-[379px]:col-span-2"
           />
         </div>
-        {meterGap !== 0 && previousMeter ? (
-          <AvisoLectura
-            valor={previousMeter.current}
-            onUsar={() => setMeterPrev(String(previousMeter.current))}
-          >
-            {continuityWarning(meterGap, previousMeter)}
-          </AvisoLectura>
-        ) : null}
+        {notaDe("principal", meterPrev, initial.meterPrev)}
         {dias !== null && previousMeter?.date ? (
           dias > 0 ? (
             <p className="text-xs text-muted-foreground">
@@ -383,10 +567,10 @@ export function ElectricityForm({
         ) : null}
       </section>
 
-      {prefilledFrom.length > 0 ? (
-        <p className="-mb-3 text-xs text-muted-foreground">
-          La lectura anterior se tomó de la lectura actual de{" "}
-          {listFormat.format(prefilledFrom)}.
+      {mesesPrevios.length > 0 ? (
+        <p className="-mb-3 text-xs text-pretty text-muted-foreground">
+          La lectura anterior viene fija de {listFormat.format(mesesPrevios)}.
+          Si hay que corregirla, abre su candado.
         </p>
       ) : null}
 
@@ -396,9 +580,9 @@ export function ElectricityForm({
           <TableHeader className="max-sm:hidden">
             <TableRow>
               <TableHead>Familia</TableHead>
-              <TableHead className="w-28">Lect. anterior</TableHead>
+              <TableHead className="w-32">Lect. anterior</TableHead>
               <TableHead className="w-28">Lect. actual</TableHead>
-              <TableHead className="w-14">Foto</TableHead>
+              {conFotos ? <TableHead className="w-14">Foto</TableHead> : null}
               <TableHead className="w-20 text-right">kWh</TableHead>
               <TableHead className="w-16 text-right">%</TableHead>
               <TableHead className="w-28 text-right">A pagar</TableHead>
@@ -408,22 +592,23 @@ export function ElectricityForm({
             {submetered.map((fam) => {
               const r = readings[fam.id] ?? { previous: "", current: "" }
               const share = shareById.get(fam.id)
-              const last = previousReadings[fam.id]
-              const typed = r.previous.trim() === "" ? null : Number(r.previous)
-              const gap =
-                checkContinuity &&
-                last &&
-                typed !== null &&
-                Number.isFinite(typed)
-                  ? typed - last.current
-                  : 0
+              const candado = candadoDe(
+                fam.id,
+                fam.name,
+                `prev_${fam.id}`,
+                "absolute inset-y-0 right-0 h-full"
+              )
+              const nota = notaDe(
+                fam.id,
+                r.previous,
+                initial.readings[fam.id]?.previous ?? "",
+                fam.name
+              )
               const kwh = share?.kwh ?? 0
               const pct = share ? (share.percentage * 100).toFixed(1) : "0.0"
               return (
                 <Fragment key={fam.id}>
-                  <TableRow
-                    className={cn(filaTarjeta, gap !== 0 && "border-b-0")}
-                  >
+                  <TableRow className={cn(filaTarjeta, nota && "border-b-0")}>
                     <TableCell className="font-medium max-sm:p-0">
                       {fam.name}
                       <span className="block text-xs font-normal text-muted-foreground tabular-nums sm:hidden">
@@ -438,18 +623,27 @@ export function ElectricityForm({
                         Lectura anterior
                         <span className="sr-only"> de {fam.name}</span>
                       </label>
-                      <Input
-                        id={`prev_${fam.id}`}
-                        name={`prev_${fam.id}`}
-                        type="number"
-                        min="0"
-                        inputMode="numeric"
-                        value={r.previous}
-                        onChange={(e) =>
-                          setReading(fam.id, "previous", e.target.value)
-                        }
-                        className={campoTabla}
-                      />
+                      <div className="relative">
+                        <Input
+                          id={`prev_${fam.id}`}
+                          name={`prev_${fam.id}`}
+                          type="number"
+                          min="0"
+                          inputMode="numeric"
+                          readOnly={candado.readOnly}
+                          value={r.previous}
+                          onChange={(e) =>
+                            setReading(fam.id, "previous", e.target.value)
+                          }
+                          className={cn(
+                            campoTabla,
+                            soloLectura,
+                            candado.boton && cn(sinFlechas, "pr-9")
+                          )}
+                        />
+                        {candado.boton}
+                        {candado.marca}
+                      </div>
                     </TableCell>
                     <TableCell className="max-sm:order-3 max-sm:p-0">
                       <label
@@ -465,20 +659,23 @@ export function ElectricityForm({
                         type="number"
                         min="0"
                         inputMode="numeric"
+                        readOnly={cerrado}
                         value={r.current}
                         onChange={(e) =>
                           setReading(fam.id, "current", e.target.value)
                         }
-                        className={campoTabla}
+                        className={cn(campoTabla, soloLectura)}
                       />
                     </TableCell>
-                    <TableCell className="max-sm:order-4 max-sm:col-span-2 max-sm:p-0">
-                      {foto(
-                        lugarDeFamilia(fam.id),
-                        `Medidor de ${fam.name}`,
-                        true
-                      )}
-                    </TableCell>
+                    {conFotos ? (
+                      <TableCell className="max-sm:order-4 max-sm:col-span-2 max-sm:p-0 max-sm:empty:hidden">
+                        {foto(
+                          lugarDeFamilia(fam.id),
+                          `Medidor de ${fam.name}`,
+                          true
+                        )}
+                      </TableCell>
+                    ) : null}
                     <TableCell className="text-right tabular-nums max-sm:hidden">
                       {kwh}
                     </TableCell>
@@ -489,20 +686,13 @@ export function ElectricityForm({
                       {soles.format(share?.amount ?? 0)}
                     </TableCell>
                   </TableRow>
-                  {gap !== 0 && last ? (
+                  {nota ? (
                     <TableRow className="hover:bg-transparent max-sm:block">
                       <TableCell
                         colSpan={7}
                         className="pt-0 max-sm:block max-sm:pb-4"
                       >
-                        <AvisoLectura
-                          valor={last.current}
-                          onUsar={() =>
-                            setReading(fam.id, "previous", String(last.current))
-                          }
-                        >
-                          {continuityWarning(gap, last, fam.name, resto?.name)}
-                        </AvisoLectura>
+                        {nota}
                       </TableCell>
                     </TableRow>
                   ) : null}
@@ -524,7 +714,7 @@ export function ElectricityForm({
                 </TableCell>
                 <TableCell
                   className="text-xs text-muted-foreground max-sm:hidden"
-                  colSpan={3}
+                  colSpan={conFotos ? 3 : 2}
                 >
                   Consumo restante del medidor
                 </TableCell>
@@ -611,11 +801,13 @@ export function ElectricityForm({
         </p>
       ) : null}
 
-      <div className="flex justify-end border-t pt-5">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Guardando…" : "Calcular y guardar cargos"}
-        </Button>
-      </div>
+      {cerrado ? null : (
+        <div className="flex justify-end border-t pt-5">
+          <Button type="submit" disabled={pending}>
+            {pending ? "Guardando…" : "Calcular y guardar cargos"}
+          </Button>
+        </div>
+      )}
     </form>
   )
 }

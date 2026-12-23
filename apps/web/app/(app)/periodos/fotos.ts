@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import { requireAdmin } from "@/lib/auth-guards"
+import { motivoDeCierre } from "@/lib/candado"
 import { fechaDeCalendario } from "@/lib/fechas"
 import { leerLugar, PESO_MAXIMO, tipoDeFoto } from "@/lib/fotos"
 import { prisma } from "@/lib/prisma"
@@ -43,14 +44,15 @@ export async function subirFoto(formData: FormData): Promise<FotoState> {
 
   const { periodId, serviceId, ancho, alto } = datos.data
   const { familyId } = lugar
-  const [periodo, servicio, familia] = await Promise.all([
-    prisma.period.count({ where: { id: periodId } }),
+  const [cerrado, servicio, familia] = await Promise.all([
+    motivoDeCierre(periodId),
     prisma.service.count({ where: { id: serviceId } }),
     familyId === null
       ? 1
       : prisma.family.count({ where: { id: familyId, hasSubmeter: true } }),
   ])
-  if (!periodo || !servicio || !familia) return { error: RECARGA }
+  if (cerrado) return { error: cerrado }
+  if (!servicio || !familia) return { error: RECARGA }
 
   const donde = { periodId, serviceId, slot: lugar.lugar }
   // Se borra y se crea, en vez de actualizar: con otro id cambia su dirección
@@ -83,6 +85,8 @@ export async function eliminarFoto(id: number): Promise<FotoState> {
   })
   // Ya no está: es lo que se quería.
   if (!foto) return { ok: true }
+  const cerrado = await motivoDeCierre(foto.periodId)
+  if (cerrado) return { error: cerrado }
 
   await prisma.photo.delete({ where: { id: foto.id } })
   revalidatePath(`/periodos/${foto.periodId}`)
