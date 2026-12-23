@@ -44,7 +44,11 @@ export function FilterChips({
             <span
               className={cn(
                 "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
-                chip.active ? "bg-primary/15" : "bg-muted"
+                // Un hueco del fondo, no otro tinte: así el número se lee igual
+                // con cualquier tema.
+                chip.active
+                  ? "bg-background/60"
+                  : "bg-muted dark:bg-background/40"
               )}
             >
               {chip.count}

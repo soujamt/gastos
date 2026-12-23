@@ -18,7 +18,7 @@ export default async function AparienciaPage() {
         title="Apariencia"
         description={
           isAdmin
-            ? "El modo de color de tu cuenta y el color principal del sistema."
+            ? "El modo de color de tu cuenta y el tema del sistema."
             : "El modo de color de tu cuenta: claro u oscuro."
         }
         eyebrow="Personalización"

@@ -2,8 +2,10 @@ import Link from "next/link"
 import {
   IconoActividad,
   IconoCalendario,
+  IconoCandadoAbierto,
 } from "@workspace/ui/components/iconos"
 
+import { Button } from "@workspace/ui/components/button"
 import { EmptyState } from "@workspace/ui/components/empty-state"
 import { StatusDot } from "@workspace/ui/components/status-dot"
 import {
@@ -14,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { diaDeCalendario } from "@/lib/fechas"
 import { periodStatusLabels } from "@/lib/labels"
 import { carryOverPreview, suggestNextPeriod } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
@@ -22,7 +25,12 @@ import { DeleteButton } from "../_components/delete-button"
 import { FormDialog } from "../_components/form-dialog"
 import { DataPanel } from "../_components/data-panel"
 import { PageHeader } from "../_components/page-header"
-import { createPeriod, deletePeriod, updatePeriod } from "./actions"
+import {
+  createPeriod,
+  deletePeriod,
+  togglePeriodStatus,
+  updatePeriod,
+} from "./actions"
 import { PeriodForm } from "./period-form"
 import { requireAdminPage } from "@/lib/viewer"
 
@@ -32,7 +40,7 @@ export default async function PeriodosPage() {
   const [periods, suggested, carryOver] = await Promise.all([
     prisma.period.findMany({
       orderBy: [{ year: "desc" }, { month: "desc" }],
-      include: { _count: { select: { bills: true, charges: true } } },
+      include: { _count: { select: { charges: true, payments: true } } },
     }),
     suggestNextPeriod(),
     carryOverPreview(),
@@ -121,28 +129,57 @@ export default async function PeriodosPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center justify-end gap-1">
-                      <FormDialog
-                        title="Editar período"
-                        description={`Actualiza la configuración de ${period.label}.`}
-                        label={`Editar ${period.label}`}
-                        mode="edit"
-                      >
-                        <PeriodForm
-                          action={updatePeriod.bind(null, period.id)}
-                          submitLabel="Guardar cambios"
-                          modal
-                          initial={{
-                            year: period.year,
-                            month: period.month,
-                            days: period.days,
-                            status: period.status,
-                          }}
-                        />
-                      </FormDialog>
-                      <form action={deletePeriod}>
-                        <input type="hidden" name="id" value={period.id} />
-                        <DeleteButton />
-                      </form>
+                      {period.status === "OPEN" ? (
+                        <>
+                          <FormDialog
+                            title="Editar período"
+                            description={`Actualiza la configuración de ${period.label}.`}
+                            label={`Editar ${period.label}`}
+                            mode="edit"
+                          >
+                            <PeriodForm
+                              action={updatePeriod.bind(null, period.id)}
+                              submitLabel="Guardar cambios"
+                              modal
+                              initial={{
+                                year: period.year,
+                                month: period.month,
+                                days: period.days,
+                                status: period.status,
+                                dueDate: diaDeCalendario(period.dueDate),
+                              }}
+                            />
+                          </FormDialog>
+                          <form action={deletePeriod}>
+                            <input type="hidden" name="id" value={period.id} />
+                            {period._count.payments > 0 ? (
+                              <DeleteButton
+                                title={`No se puede eliminar ${period.label}`}
+                                confirmText="Tiene pagos registrados. Para borrar el mes, elimina primero sus pagos."
+                                impedido
+                              />
+                            ) : (
+                              <DeleteButton
+                                title={`¿Eliminar ${period.label}?`}
+                                confirmText="Se borran también su recibo, lecturas, fotos y cargos. Esta acción no se puede deshacer."
+                              />
+                            )}
+                          </form>
+                        </>
+                      ) : (
+                        <form action={togglePeriodStatus.bind(null, period.id)}>
+                          <Button
+                            type="submit"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Reabrir ${period.label}`}
+                            title="Reabrir para corregirlo"
+                            className="text-muted-foreground"
+                          >
+                            <IconoCandadoAbierto />
+                          </Button>
+                        </form>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>

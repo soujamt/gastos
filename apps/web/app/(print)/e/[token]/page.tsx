@@ -32,7 +32,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function EstadoPublicoPage({ params }: Props) {
-  const estado = await estadoDelEnlace((await params).token)
+  const { token } = await params
+  const estado = await estadoDelEnlace(token)
   if (!estado) notFound()
 
   return (
@@ -44,7 +45,7 @@ export default async function EstadoPublicoPage({ params }: Props) {
         <PrintButton />
       </div>
 
-      <DocumentoEstado estado={estado} />
+      <DocumentoEstado estado={estado} rutaFotos={`/e/${token}/foto`} />
     </div>
   )
 }

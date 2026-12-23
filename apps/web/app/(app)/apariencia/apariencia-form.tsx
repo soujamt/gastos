@@ -18,15 +18,15 @@ import { Input } from "@workspace/ui/components/input"
 import { cn } from "@workspace/ui/lib/utils"
 
 import {
-  COLOR_PREDETERMINADO,
-  PALETAS,
+  COLORES,
   PATRON_HEX,
+  coloresDeMiniatura,
   esColorLibre,
   estilosDe,
   paletaDe,
-  type Ambiente,
   type Paleta,
 } from "@/lib/paletas"
+import { TEMAS } from "@/lib/temas"
 
 import { BarraGuardado } from "../_components/barra-guardado"
 import { SeccionAjustes } from "../_components/seccion-ajustes"
@@ -56,80 +56,86 @@ const MODOS = [
   {
     valor: "light",
     nombre: "Claro",
-    descripcion: "Fondo blanco",
+    descripcion: "Para el día",
     icono: IconoSol,
   },
   {
     valor: "dark",
     nombre: "Oscuro",
-    descripcion: "Fondo negro",
+    descripcion: "Para la noche",
     icono: IconoLuna,
   },
 ] as const
 
 /**
- * La app en miniatura: el fondo con su luz, la barra lateral de vidrio
- * ahumado y una tarjeta de vidrio, en claro u oscuro. Un tema completo
- * (Coral) pinta su propio fondo y su luz.
+ * La app en miniatura, pintada con una paleta sin aplicarla: el fondo con sus
+ * luces, la barra lateral de vidrio ahumado, la tarjeta principal y, abajo,
+ * una de vidrio con su botón.
  */
-function MiniaturaModo({
+function Miniatura({
+  paleta,
   oscuro,
-  ambiente,
+  className,
 }: {
+  paleta: Paleta
   oscuro: boolean
-  ambiente?: Ambiente
+  className?: string
 }) {
+  const { primario, fondo, luces, tarjeta, barra, marca } = coloresDeMiniatura(
+    paleta,
+    oscuro ? "oscuro" : "claro"
+  )
+
   return (
     <span
       aria-hidden="true"
       className={cn(
         "flex h-20 gap-1.5 overflow-hidden rounded-lg border p-1.5",
-        oscuro
-          ? "bg-[oklch(0.155_0.01_265)] bg-[radial-gradient(90%_110%_at_100%_0%,oklch(0.45_0.14_260/0.55),transparent)]"
-          : "bg-[oklch(0.972_0.006_250)] bg-[radial-gradient(90%_110%_at_100%_0%,oklch(0.82_0.1_245/0.6),transparent)]"
+        className
       )}
-      style={
-        ambiente
-          ? {
-              backgroundColor: ambiente.fondo,
-              backgroundImage: `radial-gradient(90% 110% at 100% 0%, ${ambiente.luces[0]}, transparent)`,
-            }
-          : undefined
-      }
+      style={{
+        backgroundColor: fondo,
+        backgroundImage: `radial-gradient(90% 110% at 100% 0%, ${luces[0]}, transparent), radial-gradient(90% 90% at 40% 110%, ${luces[1]}, transparent)`,
+      }}
     >
       <span
-        className={cn(
-          "flex w-1/4 flex-col gap-1 rounded-md p-1 ring-1 ring-white/10 ring-inset",
-          oscuro
-            ? "bg-[oklch(0.215_0.012_265/0.8)]"
-            : "bg-[oklch(0.17_0.012_265/0.92)]"
-        )}
+        className="flex w-1/4 flex-col gap-1 rounded-md p-1 ring-1 ring-white/10 ring-inset"
+        style={{ backgroundColor: barra }}
       >
         <span className="h-1.5 w-3/4 rounded-full bg-white/20" />
-        <span className="h-1.5 w-full rounded-full bg-primary" />
+        <span
+          className="h-1.5 w-full rounded-full"
+          style={{ backgroundColor: marca }}
+        />
         <span className="h-1.5 w-2/3 rounded-full bg-white/20" />
       </span>
-      <span
-        className={cn(
-          "flex flex-1 flex-col gap-1.5 rounded-md p-2 ring-1 ring-inset",
-          oscuro
-            ? "bg-white/[0.06] ring-white/10"
-            : "bg-white/75 shadow-xs ring-white"
-        )}
-      >
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span
+          className="flex flex-1 flex-col justify-center gap-1 rounded-md px-1.5"
+          style={{ backgroundColor: tarjeta }}
+        >
+          <span className="h-1 w-1/4 rounded-full bg-white/40" />
+          <span className="h-1.5 w-1/2 rounded-full bg-white/85" />
+        </span>
         <span
           className={cn(
-            "h-1.5 w-1/2 rounded-full",
-            oscuro ? "bg-white/20" : "bg-neutral-200"
+            "flex items-center justify-between rounded-md p-1.5 ring-1 ring-inset",
+            oscuro
+              ? "bg-white/[0.06] ring-white/10"
+              : "bg-white/75 shadow-xs ring-white"
           )}
-        />
-        <span
-          className={cn(
-            "h-1.5 w-1/3 rounded-full",
-            oscuro ? "bg-white/10" : "bg-neutral-100"
-          )}
-        />
-        <span className="mt-auto h-3.5 w-1/3 rounded-sm bg-primary" />
+        >
+          <span
+            className={cn(
+              "h-1.5 w-1/3 rounded-full",
+              oscuro ? "bg-white/20" : "bg-neutral-300"
+            )}
+          />
+          <span
+            className="h-3 w-1/3 rounded-sm"
+            style={{ backgroundColor: primario }}
+          />
+        </span>
       </span>
     </span>
   )
@@ -138,7 +144,7 @@ function MiniaturaModo({
 /**
  * Una opción de un grupo de elección única: un radio nativo, oculto, y la
  * tarjeta como su etiqueta. Las flechas del teclado cambian de opción y el
- * lector de pantalla anuncia «1 de 14, marcado».
+ * lector de pantalla anuncia cuál está marcada.
  */
 function Opcion({
   name,
@@ -179,7 +185,7 @@ function Opcion({
 }
 
 /** Claro u oscuro: de cada persona y se aplica al momento. */
-function ModoDeColor({ ambiente }: { ambiente?: Paleta["ambiente"] }) {
+function ModoDeColor({ paleta }: { paleta: Paleta }) {
   const { resolvedTheme, setTheme } = useTheme()
   const actual = useMounted() ? resolvedTheme : undefined
 
@@ -211,10 +217,7 @@ function ModoDeColor({ ambiente }: { ambiente?: Paleta["ambiente"] }) {
                   : "hover:border-foreground/20"
               )}
             >
-              <MiniaturaModo
-                oscuro={valor === "dark"}
-                ambiente={ambiente?.[valor === "dark" ? "oscuro" : "claro"]}
-              />
+              <Miniatura paleta={paleta} oscuro={valor === "dark"} />
               <span className="flex items-center gap-2 px-0.5">
                 <IconoModo className="size-4 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
@@ -265,12 +268,89 @@ function Muestra({
         className
       )}
       style={{
-        background: paleta.muestra ?? paleta.claro.primario,
+        background: paleta.claro.primario,
         color: paleta.claro.texto,
       }}
     >
       {elegido ? <IconoCheck className="size-3.5" /> : null}
     </span>
+  )
+}
+
+/**
+ * Un tema combinado: la app en miniatura, en el modo de la página, y su
+ * nombre. Van las dos miniaturas y el CSS elige: el modo solo se conoce en el
+ * cliente y así no cambia de golpe al cargar.
+ */
+function OpcionTema({
+  paleta,
+  elegido,
+  disabled,
+  onSelect,
+}: {
+  paleta: Paleta
+  elegido: boolean
+  disabled: boolean
+  onSelect: () => void
+}) {
+  return (
+    <Opcion
+      name="color"
+      value={paleta.valor}
+      checked={elegido}
+      disabled={disabled}
+      onSelect={onSelect}
+      className={cn(
+        "relative flex flex-col gap-2 p-2 transition-[border-color,box-shadow] duration-150",
+        elegido
+          ? cn(borde, "shadow-[0_0_0_1px_var(--primary-text)]")
+          : disabled
+            ? "opacity-60"
+            : "hover:border-foreground/20"
+      )}
+    >
+      <Miniatura paleta={paleta} oscuro={false} className="dark:hidden" />
+      <Miniatura paleta={paleta} oscuro className="hidden dark:flex" />
+      {elegido ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background"
+        >
+          <IconoCheck className="size-3.5" />
+        </span>
+      ) : null}
+      <span className="min-w-0 px-0.5 pb-0.5">
+        <span className="block truncate text-sm font-medium">
+          {paleta.nombre}
+        </span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {paleta.nota}
+        </span>
+      </span>
+    </Opcion>
+  )
+}
+
+/** Un grupo de opciones con su título, dentro de la misma elección. */
+function GrupoOpciones({
+  titulo,
+  ayuda,
+  children,
+}: {
+  titulo: string
+  ayuda: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <h3 className="text-sm font-medium">{titulo}</h3>
+        <p className="mt-0.5 text-xs text-pretty text-muted-foreground">
+          {ayuda}
+        </p>
+      </div>
+      {children}
+    </div>
   )
 }
 
@@ -369,8 +449,8 @@ function SelectorColorLibre({
 
 /**
  * Apariencia: el modo de color de cada persona y, para un administrador, el
- * color principal del sistema (para todos). El color elegido se ve aplicado
- * en la página antes de guardar; si se sale sin guardar, vuelve el guardado.
+ * tema o el color del sistema (para todos). Lo elegido se ve aplicado en la
+ * página antes de guardar; si se sale sin guardar, vuelve lo guardado.
  */
 export function AparienciaForm({
   colorGuardado,
@@ -405,109 +485,129 @@ export function AparienciaForm({
 
   const hayCambios = borrador !== colorGuardado
   const libre = esColorLibre(borrador)
+  const paleta = paletaDe(borrador)
+  const queEs = paleta.tema ? "tema" : "color"
 
   return (
     <form action={formAction} className="flex flex-col">
       <div className="flex flex-col divide-y [&>*]:py-8 [&>*:first-child]:pt-0">
-        <ModoDeColor ambiente={paletaDe(borrador).ambiente} />
+        <ModoDeColor paleta={paleta} />
 
         {puedeEditar ? (
           <SeccionAjustes
             id="apariencia-color"
             icono={IconoApariencia}
-            titulo="Color del sistema"
-            descripcion="Para todos: botones, indicadores, avisos y el ingreso. Al elegir uno lo ves aplicado aquí antes de guardar."
+            titulo="Tema y color"
+            descripcion="Para todos: el fondo, los botones, los avisos y el ingreso. Al elegir uno lo ves aplicado aquí antes de guardar."
           >
             {/* Las columnas siguen al ancho del panel, no al de la pantalla:
                 junto al título, en una laptop, el panel es angosto. */}
-            <div className="@container">
-              <div
-                role="radiogroup"
-                aria-labelledby="apariencia-color-titulo"
-                className="grid grid-cols-1 gap-2 @3xs:grid-cols-2 @lg:grid-cols-3 @2xl:grid-cols-4"
+            <div
+              role="radiogroup"
+              aria-labelledby="apariencia-color-titulo"
+              className="@container flex flex-col gap-7"
+            >
+              <GrupoOpciones
+                titulo="Temas combinados"
+                ayuda="Cambian también el fondo, las luces y la tarjeta principal."
               >
-                {PALETAS.map((paleta) => {
-                  const elegido = borrador === paleta.valor
-                  const nota =
-                    paleta.valor === COLOR_PREDETERMINADO
-                      ? "Predeterminado"
-                      : paleta.nota
-                  return (
-                    <Opcion
-                      key={paleta.valor}
-                      name="color"
-                      value={paleta.valor}
-                      checked={elegido}
+                <div className="grid grid-cols-1 gap-2.5 @3xs:grid-cols-2 @md:grid-cols-3">
+                  {TEMAS.map((tema) => (
+                    <OpcionTema
+                      key={tema.valor}
+                      paleta={tema}
+                      elegido={borrador === tema.valor}
                       disabled={enviando}
-                      onSelect={() => setBorrador(paleta.valor)}
-                      className={cn(
-                        "flex items-center gap-2 px-3 py-2.5 transition-[border-color,background-color] duration-150",
-                        elegido
-                          ? cn(borde, "bg-primary/10")
-                          : enviando
-                            ? "opacity-60"
-                            : "hover:bg-muted/60"
-                      )}
-                    >
-                      <Muestra
-                        paleta={paleta}
-                        elegido={elegido}
-                        className="size-6"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">
-                          {paleta.nombre}
-                        </span>
-                        {nota ? (
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {nota}
+                      onSelect={() => setBorrador(tema.valor)}
+                    />
+                  ))}
+                </div>
+              </GrupoOpciones>
+
+              <GrupoOpciones
+                titulo="Solo el color"
+                ayuda="Con el fondo y las luces de siempre."
+              >
+                <div className="grid grid-cols-1 gap-2 @3xs:grid-cols-2 @lg:grid-cols-3 @2xl:grid-cols-4">
+                  {COLORES.map((color) => {
+                    const elegido = borrador === color.valor
+                    return (
+                      <Opcion
+                        key={color.valor}
+                        name="color"
+                        value={color.valor}
+                        checked={elegido}
+                        disabled={enviando}
+                        onSelect={() => setBorrador(color.valor)}
+                        className={cn(
+                          "flex items-center gap-2 px-3 py-2.5 transition-[border-color,background-color] duration-150",
+                          elegido
+                            ? cn(borde, "bg-primary/10")
+                            : enviando
+                              ? "opacity-60"
+                              : "hover:bg-muted/60"
+                        )}
+                      >
+                        <Muestra
+                          paleta={color}
+                          elegido={elegido}
+                          className="size-6"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">
+                            {color.nombre}
                           </span>
-                        ) : null}
-                      </span>
-                    </Opcion>
-                  )
-                })}
-                <Opcion
-                  name="color"
-                  value={libre ? borrador : ultimoLibre}
-                  checked={libre}
-                  disabled={enviando}
-                  onSelect={() => setBorrador(ultimoLibre)}
-                  className={cn(
-                    "flex items-center gap-2 px-3 py-2.5 transition-[border-color,background-color] duration-150",
-                    libre
-                      ? cn(borde, "bg-primary/10")
-                      : cn(
-                          "border-dashed",
-                          enviando ? "opacity-60" : "hover:bg-muted/60"
-                        )
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex size-6 shrink-0 items-center justify-center rounded-full ring-1 ring-black/10 ring-inset dark:ring-white/15"
-                    style={{
-                      background: libre ? borrador : ARCOIRIS,
-                      color: libre ? paletaDe(borrador).claro.texto : undefined,
-                    }}
+                          {color.nota ? (
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {color.nota}
+                            </span>
+                          ) : null}
+                        </span>
+                      </Opcion>
+                    )
+                  })}
+                  <Opcion
+                    name="color"
+                    value={libre ? borrador : ultimoLibre}
+                    checked={libre}
+                    disabled={enviando}
+                    onSelect={() => setBorrador(ultimoLibre)}
+                    className={cn(
+                      "flex items-center gap-2 px-3 py-2.5 transition-[border-color,background-color] duration-150",
+                      libre
+                        ? cn(borde, "bg-primary/10")
+                        : cn(
+                            "border-dashed",
+                            enviando ? "opacity-60" : "hover:bg-muted/60"
+                          )
+                    )}
                   >
-                    {libre ? <IconoCheck className="size-3.5" /> : null}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">
-                      Otro color
-                    </span>
                     <span
-                      className={cn(
-                        "block truncate text-xs text-muted-foreground",
-                        libre && "font-mono"
-                      )}
+                      aria-hidden="true"
+                      className="flex size-6 shrink-0 items-center justify-center rounded-full ring-1 ring-black/10 ring-inset dark:ring-white/15"
+                      style={{
+                        background: libre ? borrador : ARCOIRIS,
+                        color: libre ? paleta.claro.texto : undefined,
+                      }}
                     >
-                      {libre ? borrador.toUpperCase() : "Cualquier color"}
+                      {libre ? <IconoCheck className="size-3.5" /> : null}
                     </span>
-                  </span>
-                </Opcion>
-              </div>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">
+                        Otro color
+                      </span>
+                      <span
+                        className={cn(
+                          "block truncate text-xs text-muted-foreground",
+                          libre && "font-mono"
+                        )}
+                      >
+                        {libre ? borrador.toUpperCase() : "A tu gusto"}
+                      </span>
+                    </span>
+                  </Opcion>
+                </div>
+              </GrupoOpciones>
             </div>
 
             {libre ? (
@@ -518,7 +618,7 @@ export function AparienciaForm({
                     El foco, los textos de acento y el modo oscuro se calculan a
                     partir de él.
                   </p>
-                  {paletaDe(borrador).ajustado ? (
+                  {paleta.ajustado ? (
                     <p className="mt-1 text-xs text-pretty text-muted-foreground">
                       Se ajustó su luminosidad para que el texto del botón se
                       lea bien (contraste AA).
@@ -526,7 +626,7 @@ export function AparienciaForm({
                   ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
-                  <Previsualizacion paleta={paletaDe(borrador)} />
+                  <Previsualizacion paleta={paleta} />
                   <SelectorColorLibre
                     valor={borrador}
                     disabled={enviando}
@@ -556,8 +656,8 @@ export function AparienciaForm({
           hayCambios={hayCambios}
           enviando={enviando}
           onDescartar={() => setBorrador(colorGuardado)}
-          pendiente="Hay un color sin guardar: se ve solo en esta página"
-          etiqueta="Guardar color"
+          pendiente={`Hay un ${queEs} sin guardar: se ve solo en esta página`}
+          etiqueta={`Guardar ${queEs}`}
         />
       ) : null}
     </form>

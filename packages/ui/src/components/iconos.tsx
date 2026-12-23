@@ -24,18 +24,24 @@ import { ChevronRight } from "reicon-react/icons/ChevronRight"
 import { ChevronUp } from "reicon-react/icons/ChevronUp"
 import { Clock } from "reicon-react/icons/Clock"
 import { Copy } from "reicon-react/icons/Copy"
+import { Database } from "reicon-react/icons/Database"
 import { DollarCircle } from "reicon-react/icons/DollarCircle"
+import { Download } from "reicon-react/icons/Download"
 import { Envelope } from "reicon-react/icons/Envelope"
 import { Eye } from "reicon-react/icons/Eye"
 import { EyeSlash } from "reicon-react/icons/EyeSlash"
+import { Image as Imagen } from "reicon-react/icons/Image"
+import { ImageUp } from "reicon-react/icons/ImageUp"
 import { InfoCircle } from "reicon-react/icons/InfoCircle"
 import { Invoice } from "reicon-react/icons/Invoice"
 import { Loader } from "reicon-react/icons/Loader"
 import { LockKeyhole } from "reicon-react/icons/LockKeyhole"
+import { LockKeyholeOpen } from "reicon-react/icons/LockKeyholeOpen"
 import { Logout2 } from "reicon-react/icons/Logout2"
 import { Magnifier } from "reicon-react/icons/Magnifier"
 import { Menu2 } from "reicon-react/icons/Menu2"
 import { Moon } from "reicon-react/icons/Moon"
+import { More } from "reicon-react/icons/More"
 import { Palette } from "reicon-react/icons/Palette"
 import { Pen } from "reicon-react/icons/Pen"
 import { People } from "reicon-react/icons/People"
@@ -50,6 +56,8 @@ import { Sun } from "reicon-react/icons/Sun"
 import { Trash2 } from "reicon-react/icons/Trash2"
 import { Wallet2 } from "reicon-react/icons/Wallet2"
 import { X } from "reicon-react/icons/X"
+
+import { cn } from "@workspace/ui/lib/utils"
 
 /**
  * Iconos del sistema (Reicon, peso relleno), con nombres por lo que
@@ -87,6 +95,7 @@ export const IconoPagos = relleno(Wallet2, "Pagos")
 export const IconoReportes = relleno(Chart2, "Reportes")
 export const IconoUsuarios = relleno(ShieldUser, "Usuarios")
 export const IconoApariencia = relleno(Palette, "Apariencia")
+export const IconoRespaldo = relleno(Database, "Respaldo")
 
 // Acciones
 export const IconoAgregar = relleno(Plus, "Agregar")
@@ -101,6 +110,24 @@ export const IconoMenu = relleno(Menu2, "Menu")
 export const IconoPlegarMenu = relleno(SidebarLeft, "PlegarMenu")
 export const IconoExpandir = relleno(ChevronExpandY, "Expandir")
 export const IconoCopiar = relleno(Copy, "Copiar")
+export const IconoFoto = relleno(Imagen, "Foto")
+export const IconoSubirFoto = relleno(ImageUp, "SubirFoto")
+export const IconoDescargar = relleno(Download, "Descargar")
+/**
+ * Más opciones: tres puntos. El relleno de la librería los mete en un cuadro
+ * oscuro, así que se rellenan los de línea.
+ */
+export function IconoOpciones({ className, ...props }: IconProps) {
+  return (
+    <More
+      weight="Outline"
+      aria-hidden="true"
+      focusable="false"
+      className={cn("[&_path]:fill-current [&_path]:stroke-none", className)}
+      {...props}
+    />
+  )
+}
 /** Mensaje con el cobro: enviar el estado de cuenta o recordar una deuda por WhatsApp. */
 export const IconoMensajeCobro = relleno(ChatRoundMoney, "MensajeCobro")
 
@@ -122,6 +149,7 @@ export const IconoLista = relleno(BillList, "Lista")
 // Cuenta y tema
 export const IconoCorreo = relleno(Envelope, "Correo")
 export const IconoCandado = relleno(LockKeyhole, "Candado")
+export const IconoCandadoAbierto = relleno(LockKeyholeOpen, "CandadoAbierto")
 export const IconoOjo = relleno(Eye, "Ojo")
 export const IconoOjoTachado = relleno(EyeSlash, "OjoTachado")
 export const IconoSol = relleno(Sun, "Sol")

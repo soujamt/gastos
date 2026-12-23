@@ -16,7 +16,7 @@ export default function Loading() {
       </div>
 
       <div className="flex flex-col divide-y [&>*]:py-8 [&>*:first-child]:pt-0">
-        {["h-44", "h-60"].map((alto) => (
+        {["h-44", "h-[50rem]"].map((alto) => (
           <div
             key={alto}
             className="grid grid-cols-1 gap-5 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10"

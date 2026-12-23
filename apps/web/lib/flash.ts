@@ -5,6 +5,8 @@ export type Flash = {
   type: "success" | "error"
   message: string
   description?: string
+  /** Un enlace para seguir desde el aviso, p. ej. enviar la constancia. */
+  action?: { label: string; href: string }
 }
 
 export const FLASH_COOKIE = "gastosfam-flash"
@@ -17,9 +19,16 @@ export const FLASH_COOKIE = "gastosfam-flash"
 export async function flash(
   type: Flash["type"],
   message: string,
-  description?: string
+  description?: string,
+  action?: Flash["action"]
 ) {
-  const value: Flash = { id: crypto.randomUUID(), type, message, description }
+  const value: Flash = {
+    id: crypto.randomUUID(),
+    type,
+    message,
+    description,
+    action,
+  }
   ;(await cookies()).set(
     FLASH_COOKIE,
     encodeURIComponent(JSON.stringify(value)),

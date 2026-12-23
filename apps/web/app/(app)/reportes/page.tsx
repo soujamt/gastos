@@ -31,6 +31,11 @@ const soles = new Intl.NumberFormat("es-PE", {
   currency: "PEN",
 })
 
+const listFormat = new Intl.ListFormat("es", {
+  style: "long",
+  type: "conjunction",
+})
+
 // Orden fijo de series: cada familia conserva su color aunque cambie el filtro.
 const palette = [
   "var(--chart-2)",
@@ -151,14 +156,16 @@ export default async function ReportesPage({
       (sum, b) => sum + Number(b.totalAmount),
       0
     )
-    // kWh que cobra el recibo: el total anotado del medidor principal o, si
-    // falta, la suma de lo repartido entre las familias.
-    const billedKwh =
-      meteredBills.reduce((sum, b) => sum + (b.totalKwh ?? 0), 0) ||
-      totalKwhPeriod
+    // El precio sale de los kWh que cobra el recibo y no de los que marcó el
+    // medidor de la familia: se leen en días distintos, y dividir entre los
+    // segundos daba precios que no existen (de S/ 0.55 a S/ 1.37 en 2026).
+    const billedKwh = meteredBills.every((b) => b.billedKwh)
+      ? meteredBills.reduce((sum, b) => sum + (b.billedKwh ?? 0), 0)
+      : 0
     return {
       id: p.id,
       label: p.label,
+      month: monthLabels[p.month - 1]?.toLowerCase() ?? p.label,
       short: monthLabels[p.month - 1]?.slice(0, 3) ?? p.label,
       kwhByFamily,
       totalKwh: totalKwhPeriod,
@@ -178,6 +185,10 @@ export default async function ReportesPage({
     0
   )
   const averagePrice = yearBilledKwh > 0 ? yearReceipts / yearBilledKwh : 0
+  // Meses con recibo que todavía no dicen cuántos kWh cobra.
+  const withoutBilledKwh = rows
+    .filter((r) => r.receipt > 0 && !r.billedKwh)
+    .map((r) => r.month)
 
   const totalBilled = periodsOfYear.reduce(
     (sum, p) =>
@@ -359,12 +370,15 @@ export default async function ReportesPage({
                 <span className="font-semibold text-foreground tabular-nums">
                   {soles.format(averagePrice)}
                 </span>{" "}
-                por kWh. Si un mes se aleja mucho del promedio, revisa el total
-                de kWh anotado en ese recibo.
+                por kWh. Si un mes se aleja mucho del promedio, revisa el monto
+                y los kWh anotados de ese recibo.
               </>
             ) : (
-              "Anota el monto y el total de kWh del recibo para ver el precio de cada mes."
+              "Anota en cada mes los kWh que cobra el recibo para ver a cuánto sale."
             )}
+            {averagePrice > 0 && withoutBilledKwh.length > 0
+              ? ` Falta anotar los kWh del recibo de ${listFormat.format(withoutBilledKwh)}.`
+              : ""}
           </p>
           <BarChart
             groups={rows.map((r) => ({
@@ -391,6 +405,7 @@ export default async function ReportesPage({
                   </TableHead>
                 ))}
                 <TableHead className="text-right">Total kWh</TableHead>
+                <TableHead className="text-right">kWh del recibo</TableHead>
                 <TableHead className="text-right">Recibo</TableHead>
                 <TableHead className="text-right">Por kWh</TableHead>
               </TableRow>
@@ -406,6 +421,9 @@ export default async function ReportesPage({
                   ))}
                   <TableCell className="text-right tabular-nums">
                     {r.totalKwh}
+                  </TableCell>
+                  <TableCell className="text-right text-muted-foreground tabular-nums">
+                    {r.billedKwh || "—"}
                   </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">
                     {soles.format(r.receipt)}

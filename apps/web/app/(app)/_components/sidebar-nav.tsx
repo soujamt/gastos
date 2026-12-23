@@ -12,6 +12,7 @@ import {
   IconoLecturas,
   IconoPagos,
   IconoReportes,
+  IconoRespaldo,
   IconoServicios,
   IconoUsuarios,
 } from "@workspace/ui/components/iconos"
@@ -66,6 +67,12 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
         icon: IconoUsuarios,
         adminOnly: true,
       },
+      {
+        href: "/respaldo",
+        label: "Respaldo",
+        icon: IconoRespaldo,
+        adminOnly: true,
+      },
       // De todos: el modo de color es de cada persona; el color del
       // sistema, dentro de la página, solo lo cambia un administrador.
       { href: "/apariencia", label: "Apariencia", icon: IconoApariencia },
@@ -89,7 +96,7 @@ export function isActiveHref(pathname: string, href: string) {
 }
 
 const claseItem =
-  "group/item flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-[background-color,color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary/70"
+  "group/item flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-[background-color,color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-sidebar-ring/70"
 
 function claseEstado(activo: boolean) {
   return activo
@@ -144,7 +151,12 @@ export function SidebarNav({
                     />
                     <span className="truncate">{item.label}</span>
                     {count ? (
-                      <span className="ml-auto text-[11px] text-neutral-400 tabular-nums">
+                      <span
+                        className={cn(
+                          "ml-auto text-[11px] tabular-nums",
+                          active ? "text-neutral-300" : "text-neutral-400"
+                        )}
+                      >
                         {count}
                       </span>
                     ) : null}

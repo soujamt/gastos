@@ -1,14 +1,13 @@
+import type { ComponentProps } from "react"
 import Link from "next/link"
 import {
   IconoActividad,
   IconoCalendario,
   IconoDinero,
-  IconoFamilias,
   IconoFlechaDerecha,
   IconoLista,
   IconoMensajeCobro,
   IconoReportes,
-  IconoServicios,
   IconoTarjeta,
 } from "@workspace/ui/components/iconos"
 
@@ -21,12 +20,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card"
-import { Stat } from "@workspace/ui/components/stat"
 import { StatusDot } from "@workspace/ui/components/status-dot"
 import { cn } from "@workspace/ui/lib/utils"
-import { rachasDeDeuda } from "@/lib/deudas"
+import { leerComoPagar } from "@/lib/como-pagar"
+import { type DetalleDeDeuda, deudasPorMes, vieneDeAntes } from "@/lib/deudas"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
 import { ChargeStatus } from "@/lib/generated/prisma/enums"
+import { monthLabels } from "@/lib/labels"
+import { pasosDelMes, tocaAbrirOtroMes } from "@/lib/lista-del-mes"
 import { origenDeLaPeticion } from "@/lib/origen"
 import { carryOverPreview, suggestNextPeriod } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
@@ -35,6 +36,7 @@ import { enlaceWhatsApp, mensajeRecordatorio } from "@/lib/whatsapp"
 
 import { ChargeStatusDot } from "./_components/charge-status"
 import { FormDialog } from "./_components/form-dialog"
+import { ListaDelMes } from "./_components/lista-del-mes"
 import { createPeriod } from "./periodos/actions"
 import { PeriodForm } from "./periodos/period-form"
 
@@ -108,18 +110,21 @@ export default async function DashboardPage() {
       a.family.name.localeCompare(b.family.name)
   )
 
-  // Seguimiento de deudas (solo administración): desde qué mes debe cada
-  // familia y un recordatorio por WhatsApp con el enlace a su estado de cuenta.
-  const [rachas, origen] = isAdmin
-    ? await Promise.all([
-        rachasDeDeuda(
-          balances
-            .filter((s) => Number(s.balance) > 0.005)
-            .map((s) => s.familyId)
-        ),
-        origenDeLaPeticion(),
-      ])
-    : [new Map<number, never>(), ""]
+  // Seguimiento de deudas (solo administración): de qué meses es la deuda de
+  // cada familia y un recordatorio por WhatsApp con el enlace a su estado de
+  // cuenta.
+  const [deudas, origen, comoPagar, pasos] =
+    isAdmin && latestPeriod
+      ? await Promise.all([
+          deudasPorMes(
+            balances.map((s) => s.familyId),
+            latestPeriod
+          ),
+          origenDeLaPeticion(),
+          leerComoPagar(),
+          pasosDelMes(latestPeriod, balances),
+        ])
+      : [new Map<number, never>(), "", null, null]
 
   const collectionRate = totals.billed
     ? Math.min(100, Math.round((totals.paid / totals.billed) * 100))
@@ -127,83 +132,56 @@ export default async function DashboardPage() {
   const displayName =
     session?.user.name ?? session?.user.email?.split("@")[0] ?? "equipo"
 
-  const stats = [
-    {
-      label: "Familias activas",
-      value: families,
-      detail: "participan del reparto",
-      icon: IconoFamilias,
-    },
-    {
-      label: "Servicios activos",
-      value: services,
-      detail: "configurados",
-      icon: IconoServicios,
-    },
-    {
-      label: "Períodos abiertos",
-      value: openPeriods,
-      detail:
-        openPeriods === 1 ? "requiere seguimiento" : "requieren seguimiento",
-      icon: IconoCalendario,
-    },
+  const indicadores = [
+    { nombre: "Familias activas", valor: families },
+    { nombre: "Servicios activos", valor: services },
+    { nombre: "Períodos abiertos", valor: openPeriods },
   ]
 
   // Períodos, familias y servicios son rutas de gestión (requireAdminPage):
   // a los demás roles solo se les ofrece lo que pueden abrir.
   const ownStatement = isFamily ? latestPeriod?.statements[0] : undefined
-  const nextSteps = isAdmin
-    ? [
-        {
-          href: latestPeriod ? `/periodos/${latestPeriod.id}` : "/periodos",
-          label: latestPeriod
-            ? `Revisar ${latestPeriod.label}`
-            : "Crear un período",
-          detail: latestPeriod
-            ? "Lecturas, cargos y pagos"
-            : "Comienza el control mensual",
-          icon: IconoCalendario,
-        },
-        {
-          href: "/pagos",
-          label: "Conciliar pagos",
-          detail: `${recentPayments.length} movimientos recientes`,
-          icon: IconoDinero,
-        },
-        {
-          href: "/familias",
-          label: "Validar participantes",
-          detail: `${families} familias activas`,
-          icon: IconoFamilias,
-        },
-      ]
-    : [
-        ...(latestPeriod && ownStatement
-          ? [
-              {
-                href: `/estado/${latestPeriod.id}/${ownStatement.familyId}`,
-                label: "Ver mi estado de cuenta",
-                detail:
-                  Number(ownStatement.balance) > 0
-                    ? `${latestPeriod.label} · saldo ${soles.format(Number(ownStatement.balance))}`
-                    : `${latestPeriod.label} · al día`,
-                icon: IconoLista,
-              },
-            ]
-          : []),
-        {
-          href: "/pagos",
-          label: isFamily ? "Ver mis pagos" : "Ver pagos",
-          detail: `${recentPayments.length} movimientos recientes`,
-          icon: IconoDinero,
-        },
-        {
-          href: "/reportes",
-          label: "Ver reportes",
-          detail: "Consumo y saldos por período",
-          icon: IconoReportes,
-        },
-      ]
+  const nextSteps = [
+    ...(isAdmin
+      ? [
+          {
+            href: "/periodos",
+            label: "Crear el primer período",
+            detail: "Comienza el control mensual",
+            icon: IconoCalendario,
+          },
+        ]
+      : []),
+    ...(latestPeriod && ownStatement
+      ? [
+          {
+            href: `/estado/${latestPeriod.id}/${ownStatement.familyId}`,
+            label: "Ver mi estado de cuenta",
+            detail:
+              Number(ownStatement.balance) > 0
+                ? `Saldo ${soles.format(Number(ownStatement.balance))}${
+                    latestPeriod.dueDate
+                      ? `, hasta el ${shortDate.format(latestPeriod.dueDate)}`
+                      : ` de ${latestPeriod.label}`
+                  }`
+                : `${latestPeriod.label} · al día`,
+            icon: IconoLista,
+          },
+        ]
+      : []),
+    {
+      href: "/pagos",
+      label: isFamily ? "Ver mis pagos" : "Ver pagos",
+      detail: `${recentPayments.length} movimientos recientes`,
+      icon: IconoDinero,
+    },
+    {
+      href: "/reportes",
+      label: "Ver reportes",
+      detail: "Consumo y saldos por período",
+      icon: IconoReportes,
+    },
+  ]
 
   return (
     <div className="flex flex-col gap-7 lg:gap-8">
@@ -220,23 +198,19 @@ export default async function DashboardPage() {
           </p>
         </div>
         {isAdmin ? (
-          <FormDialog
-            title="Nuevo período"
-            description="Abre un ciclo para registrar consumos, cargos y pagos."
+          <NuevoPeriodo
             label="Abrir nuevo período"
-          >
-            <PeriodForm
-              action={createPeriod}
-              submitLabel="Crear período"
-              modal
-              initial={suggested}
-              carryOver={carryOver}
-            />
-          </FormDialog>
+            initial={suggested}
+            carryOver={carryOver}
+          />
         ) : null}
       </div>
 
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr]">
+      {/* Una sola cuadrícula para que las columnas queden alineadas: la lista
+          del mes ocupa dos filas, junto a la cifra principal y los indicadores.
+          grid-cols-1 fija la columna al ancho de la pantalla: sin ella crece
+          con el texto más largo y el celular achica toda la página. */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.4fr_1fr] xl:grid-rows-[1fr_auto]">
         <div className="relative isolate overflow-hidden rounded-2xl bg-hero p-6 text-white shadow-hero sm:p-8">
           {/* Luz suave desde la esquina y un filo claro arriba: profundidad sin
               adornos que compitan con la cifra. */}
@@ -248,7 +222,8 @@ export default async function DashboardPage() {
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] shadow-[inset_0_0_0_1px_oklch(1_0_0/0.08),inset_0_1px_0_oklch(1_0_0/0.24)]"
           />
-          <div className="relative">
+          {/* La lista del mes puede ser más alta: los totales bajan con ella. */}
+          <div className="relative flex h-full flex-col">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold tracking-[0.1em] text-white/65 uppercase">
@@ -264,95 +239,112 @@ export default async function DashboardPage() {
               </div>
             </div>
 
-            <div className="mt-8 grid grid-cols-2 gap-6 border-t border-white/15 pt-5 sm:grid-cols-3">
+            <div className="min-h-8 flex-1" />
+            <div className="grid grid-cols-2 gap-6 border-t border-white/15 pt-5 sm:grid-cols-3">
               <div>
-                <p className="text-xs text-white/60">Total facturado</p>
+                <p className="text-xs text-white/65">Total facturado</p>
                 <p className="mt-1 font-semibold tabular-nums">
                   {soles.format(totals.billed)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-white/60">Total cobrado</p>
+                <p className="text-xs text-white/65">Total cobrado</p>
                 <p className="mt-1 font-semibold tabular-nums">
                   {soles.format(totals.paid)}
                 </p>
               </div>
               <div className="col-span-2 sm:col-span-1">
-                <p className="text-xs text-white/60">Avance</p>
+                <p className="text-xs text-white/65">Avance</p>
                 <p className="mt-1 font-semibold tabular-nums">
                   {collectionRate}% conciliado
                 </p>
               </div>
             </div>
 
+            {/* La tarjeta es oscura en los dos modos: su barra toma el color de
+                fondo oscuro (`dark`), que se distingue con cualquier tema. */}
             <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/15">
               <div
-                className="h-full rounded-full bg-primary"
+                className="dark h-full rounded-full bg-primary-text"
                 style={{ width: `${collectionRate}%` }}
               />
             </div>
           </div>
         </div>
 
-        <Card className="justify-between">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-base">Próximos pasos</CardTitle>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Lo que conviene revisar ahora
-                </p>
+        {pasos && latestPeriod ? (
+          <ListaDelMes
+            mes={latestPeriod.label}
+            pasos={pasos}
+            className="xl:row-span-2"
+          >
+            {suggested && tocaAbrirOtroMes(latestPeriod) ? (
+              <NuevoPeriodo
+                label={`Abrir ${monthLabels[suggested.month - 1]} ${suggested.year}`}
+                initial={suggested}
+                carryOver={carryOver}
+                className="mt-auto w-full"
+              />
+            ) : null}
+          </ListaDelMes>
+        ) : (
+          <Card className="justify-between">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-base">Próximos pasos</CardTitle>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Lo que conviene revisar ahora
+                  </p>
+                </div>
+                <IconoActividad className="size-5 text-muted-foreground" />
               </div>
-              <IconoActividad className="size-5 text-muted-foreground" />
-            </div>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {nextSteps.map(({ icon: Icon, ...item }) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="group flex items-center gap-3 rounded-xl p-3 transition-colors hover:bg-muted"
-              >
-                <span className="flex size-9 items-center justify-center rounded-lg bg-primary/15 text-primary-text">
-                  <Icon className="size-4" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">
-                    {item.label}
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2">
+              {nextSteps.map(({ icon: Icon, ...item }) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="group flex items-center gap-3 rounded-xl p-3 transition-colors hover:bg-muted"
+                >
+                  <span className="flex size-9 items-center justify-center rounded-lg bg-primary/15 text-primary-text">
+                    <Icon className="size-4" />
                   </span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {item.detail}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">
+                      {item.label}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {item.detail}
+                    </span>
                   </span>
-                </span>
-                <IconoFlechaDerecha className="size-4 text-muted-foreground transition-[translate,color] duration-150 ease-out group-hover:text-foreground motion-safe:group-hover:translate-x-0.5" />
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-3">
-        {stats.map((stat) => (
-          <Stat
-            key={stat.label}
-            label={stat.label}
-            value={stat.value}
-            hint={stat.detail}
-            icon={stat.icon}
-          />
-        ))}
-      </section>
-
-      {/* grid-cols-1 fija la columna al ancho de la pantalla: sin ella, la
-          columna crece con el texto más largo y el celular achica toda la
-          página para que quepa. */}
-      <section
-        className={cn(
-          "grid grid-cols-1 gap-4",
-          isAdmin && "xl:grid-cols-[1.4fr_1fr]"
+                  <IconoFlechaDerecha className="size-4 text-muted-foreground transition-[translate,color] duration-150 ease-out group-hover:text-foreground motion-safe:group-hover:translate-x-0.5" />
+                </Link>
+              ))}
+            </CardContent>
+          </Card>
         )}
-      >
-        <Card>
+
+        <dl
+          className={cn(
+            "grid grid-cols-3 divide-x divide-border/70 rounded-2xl border border-transparent glass py-4",
+            !pasos && "xl:col-span-2"
+          )}
+        >
+          {indicadores.map(({ nombre, valor }) => (
+            <div
+              key={nombre}
+              className="flex flex-col-reverse justify-end gap-0.5 px-4 sm:px-6"
+            >
+              <dt className="text-xs text-muted-foreground">{nombre}</dt>
+              <dd className="text-xl font-semibold tracking-[-0.03em] tabular-nums">
+                {valor}
+              </dd>
+            </div>
+          ))}
+        </dl>
+
+        <Card className={cn(!isAdmin && "xl:col-span-2")}>
           <CardHeader className="flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base">Actividad reciente</CardTitle>
@@ -383,7 +375,7 @@ export default async function DashboardPage() {
                       <IconoDinero className="size-5" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
+                      <p className="text-sm font-medium text-pretty break-words">
                         {payment.family.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
@@ -433,14 +425,14 @@ export default async function DashboardPage() {
                 <div className="-mx-2 flex flex-col gap-1">
                   {balances.map((statement) => {
                     const balance = Number(statement.balance)
-                    const racha = rachas.get(statement.familyId)
-                    const recordatorio = racha
+                    const deuda = deudas.get(statement.familyId)
+                    const recordatorio = deuda
                       ? enlaceWhatsApp(
                           mensajeRecordatorio({
                             familia: statement.family.name,
                             saldo: balance,
-                            desde: racha.desde,
-                            meses: racha.meses,
+                            deuda,
+                            pago: { limite: latestPeriod.dueDate, comoPagar },
                             periodo: latestPeriod.label,
                             enlace: `${origen}${rutaEstadoPublico(latestPeriod.id, statement.familyId)}`,
                           })
@@ -459,11 +451,11 @@ export default async function DashboardPage() {
                           <Link
                             href={`/estado/${latestPeriod.id}/${statement.familyId}`}
                             aria-label={`Estado de cuenta de ${statement.family.name}`}
-                            className="block truncate text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                            className="block text-sm font-medium text-pretty break-words outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
                           >
                             {statement.family.name}
                           </Link>
-                          {racha && racha.meses > 1 ? (
+                          {deuda && vieneDeAntes(deuda, latestPeriod.id) ? (
                             <StatusDot
                               tone={
                                 statement.status === ChargeStatus.PARTIAL
@@ -479,7 +471,7 @@ export default async function DashboardPage() {
                               )}
                             >
                               <span className="text-pretty sm:truncate">
-                                Debe desde {racha.desde} · {racha.meses} meses
+                                {textoDeDeuda(deuda)}
                               </span>
                             </StatusDot>
                           ) : (
@@ -533,7 +525,43 @@ export default async function DashboardPage() {
             </CardContent>
           </Card>
         ) : null}
-      </section>
+      </div>
     </div>
   )
+}
+
+/** Abrir un mes, desde la cabecera o al pie de la lista del anterior. */
+function NuevoPeriodo({
+  label,
+  className,
+  ...formulario
+}: {
+  label: string
+  className?: string
+} & Pick<ComponentProps<typeof PeriodForm>, "initial" | "carryOver">) {
+  return (
+    <FormDialog
+      title="Nuevo período"
+      description="Abre un ciclo para registrar consumos, cargos y pagos."
+      label={label}
+      className={className}
+    >
+      <PeriodForm
+        action={createPeriod}
+        submitLabel="Crear período"
+        modal
+        {...formulario}
+      />
+    </FormDialog>
+  )
+}
+
+/** "Debe desde Octubre 2026 · 3 meses", contando solo lo que falta pagar. */
+function textoDeDeuda({ meses, sinMes }: DetalleDeDeuda) {
+  const primero = meses[0]?.mes
+  if (!primero) return "Debe de meses anteriores"
+  if (sinMes > 0) return `Debe desde antes de ${primero}`
+  return meses.length > 1
+    ? `Debe desde ${primero} · ${meses.length} meses`
+    : `Debe desde ${primero}`
 }

@@ -54,11 +54,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
-      // Enlace público de estado de cuenta (/e/…): la URL es la llave, así que
-      // no se manda como referente a otros sitios ni se deja indexar. Va
+      // Enlace público de estado de cuenta (/e/…) y su foto: la URL es la llave,
+      // así que no se manda como referente a otros sitios ni se deja indexar. Va
       // después de la regla general porque la última gana con la misma clave.
       {
-        source: "/e/:token",
+        source: "/e/:token/:resto*",
         headers: [
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },

@@ -10,6 +10,11 @@
  */
 export const ROUNDING_STEP = 1
 
+/** Redondea a la unidad de cobro (soles enteros por defecto). */
+export function roundToStep(n: number, step: number = ROUNDING_STEP) {
+  return Number((Math.round(n / step) * step).toFixed(2))
+}
+
 export type ShareInput = {
   id: number
   kwh: number

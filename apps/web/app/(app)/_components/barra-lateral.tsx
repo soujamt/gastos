@@ -37,7 +37,7 @@ function CuentaLateral({ cuenta }: { cuenta: Cuenta }) {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger className="group/cuenta flex w-full min-w-0 items-center gap-2.5 rounded-xl p-2 text-left ring-1 ring-white/[0.06] transition-[background-color] duration-150 ease-out outline-none ring-inset hover:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-primary/70 data-popup-open:bg-white/[0.06]">
+        <DropdownMenuTrigger className="group/cuenta flex w-full min-w-0 items-center gap-2.5 rounded-xl p-2 text-left ring-1 ring-white/[0.06] transition-[background-color] duration-150 ease-out outline-none ring-inset hover:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-sidebar-ring/70 data-popup-open:bg-white/[0.06]">
           <Avatar
             name={cuenta.nombre}
             className="bg-neutral-800 text-neutral-100 ring-1 ring-white/15"
@@ -101,7 +101,7 @@ export function BarraLateral({
         <div className="flex h-12 shrink-0 items-center gap-2 pl-1">
           <Link
             href="/"
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/70"
           >
             <BrandLogo size={36} />
             <span className="min-w-0">

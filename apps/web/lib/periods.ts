@@ -1,4 +1,4 @@
-import { mesEnLima } from "@/lib/fechas"
+import { diaDeCalendario, mesEnLima, unMesDespues } from "@/lib/fechas"
 import { PeriodStatus, ServiceType } from "@/lib/generated/prisma/enums"
 import { prisma } from "@/lib/prisma"
 
@@ -26,19 +26,21 @@ function latestPeriod() {
 
 /**
  * El mes que toca abrir: el siguiente al último período, con sus mismos días
- * facturados (son los del recibo, 30 o 31, no los del calendario).
+ * facturados (son los del recibo, 30 o 31, no los del calendario) y la misma
+ * fecha límite, un mes después.
  */
 export async function suggestNextPeriod() {
   const latest = await latestPeriod()
   if (!latest) {
     const { year, month } = mesEnLima()
-    return { year, month, days: 30, status: PeriodStatus.OPEN }
+    return { year, month, days: 30, status: PeriodStatus.OPEN, dueDate: "" }
   }
   return {
     year: latest.month === 12 ? latest.year + 1 : latest.year,
     month: latest.month === 12 ? 1 : latest.month + 1,
     days: latest.days,
     status: PeriodStatus.OPEN,
+    dueDate: diaDeCalendario(latest.dueDate && unMesDespues(latest.dueDate)),
   }
 }
 

@@ -11,15 +11,19 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { leerComoPagar } from "@/lib/como-pagar"
+import { constanciasDePago } from "@/lib/constancias"
 import { paymentMethodLabels } from "@/lib/labels"
+import { familiasQuePagan, pagoInicial } from "@/lib/pagos"
 import { prisma } from "@/lib/prisma"
 import { familyFilter, getViewer } from "@/lib/viewer"
 
-import { DeleteButton } from "../_components/delete-button"
+import { AccionesPago } from "../_components/acciones-pago"
 import { DataPanel } from "../_components/data-panel"
+import { FormDialog } from "../_components/form-dialog"
 import { MobileList, MobileListItem } from "../_components/mobile-list"
 import { PageHeader } from "../_components/page-header"
-import { deletePayment } from "../periodos/actions"
+import { ComoPagarForm } from "./como-pagar-form"
 
 const soles = new Intl.NumberFormat("es-PE", {
   style: "currency",
@@ -32,6 +36,18 @@ const fullDate = new Intl.DateTimeFormat("es-PE", {
   // Los pagos se guardan a medianoche UTC (ver lib/fechas.ts).
   timeZone: "UTC",
 })
+const shortDate = new Intl.DateTimeFormat("es-PE", {
+  day: "2-digit",
+  month: "short",
+  timeZone: "UTC",
+})
+
+/** Junto al período el año sobra, salvo que se haya pagado en otro. */
+function fechaJuntoAlPeriodo(paidAt: Date, year: number) {
+  return paidAt.getUTCFullYear() === year
+    ? shortDate.format(paidAt)
+    : fullDate.format(paidAt)
+}
 
 export default async function PagosPage() {
   const { familyScope, isAdmin } = await getViewer()
@@ -40,11 +56,50 @@ export default async function PagosPage() {
     where: familyFilter(familyScope),
     include: {
       family: { select: { name: true } },
-      period: { select: { id: true, label: true } },
+      period: { select: { id: true, label: true, year: true } },
     },
     orderBy: { paidAt: "desc" },
     take: 200,
   })
+
+  // Solo quien administra corrige pagos y envía constancias.
+  const periodIds = [...new Set(payments.map((p) => p.periodId))]
+  const [familias, cuentas, constancias, comoPagar] = isAdmin
+    ? await Promise.all([
+        prisma.family.findMany({
+          where: { active: true },
+          orderBy: [{ order: "asc" }, { name: "asc" }],
+          select: { id: true, name: true },
+        }),
+        prisma.statement.findMany({
+          where: { periodId: { in: periodIds } },
+          include: { family: { select: { name: true } } },
+        }),
+        constanciasDePago(payments),
+        leerComoPagar(),
+      ])
+    : [[], [], new Map<number, string>(), null]
+  // Cada pago se corrige contra lo que se debía en su mes.
+  const quienesPagan = new Map(
+    periodIds.map((id) => [
+      id,
+      familiasQuePagan(
+        familias,
+        cuentas.filter((c) => c.periodId === id)
+      ),
+    ])
+  )
+  const accionesDe = (p: (typeof payments)[number], compacto = false) => (
+    <AccionesPago
+      id={p.id}
+      familia={p.family.name}
+      periodo={p.period.label}
+      pago={pagoInicial(p)}
+      familias={quienesPagan.get(p.periodId) ?? []}
+      constancia={constancias.get(p.id)}
+      compacto={compacto}
+    />
+  )
 
   return (
     <div className="flex flex-col gap-6">
@@ -56,6 +111,18 @@ export default async function PagosPage() {
             : "Tu historial de abonos por período."
         }
         eyebrow="Movimientos"
+        action={
+          isAdmin ? (
+            <FormDialog
+              title="Cómo pagar"
+              description="A dónde te pagan las familias."
+              label="Cómo pagar"
+              mode="custom"
+            >
+              <ComoPagarForm initial={comoPagar} />
+            </FormDialog>
+          ) : null
+        }
       />
 
       {payments.length === 0 ? (
@@ -83,19 +150,12 @@ export default async function PagosPage() {
                 title={isAdmin ? p.family.name : p.period.label}
                 meta={
                   isAdmin
-                    ? `${fullDate.format(p.paidAt)} · ${p.period.label}`
+                    ? `${fechaJuntoAlPeriodo(p.paidAt, p.period.year)} · ${p.period.label}`
                     : fullDate.format(p.paidAt)
                 }
                 value={soles.format(Number(p.amount))}
                 valueMeta={paymentMethodLabels[p.method]}
-                action={
-                  isAdmin ? (
-                    <form action={deletePayment}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <DeleteButton confirmText="El pago se quitará del historial y el saldo de la familia se recalculará." />
-                    </form>
-                  ) : null
-                }
+                action={isAdmin ? accionesDe(p, true) : null}
               />
             ))}
           </MobileList>
@@ -109,7 +169,11 @@ export default async function PagosPage() {
                   <TableHead>Método</TableHead>
                   <TableHead>Nota</TableHead>
                   <TableHead className="text-right">Monto</TableHead>
-                  {isAdmin ? <TableHead className="w-12" /> : null}
+                  {isAdmin ? (
+                    <TableHead className="w-32">
+                      <span className="sr-only">Acciones</span>
+                    </TableHead>
+                  ) : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -146,10 +210,7 @@ export default async function PagosPage() {
                     </TableCell>
                     {isAdmin ? (
                       <TableCell className="text-right">
-                        <form action={deletePayment}>
-                          <input type="hidden" name="id" value={p.id} />
-                          <DeleteButton confirmText="El pago se quitará del historial y el saldo de la familia se recalculará." />
-                        </form>
+                        {accionesDe(p)}
                       </TableCell>
                     ) : null}
                   </TableRow>

@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import {
+  IconoCandado,
   IconoCheckCirculo,
   IconoEstadoCuenta,
   IconoMensajeCobro,
@@ -24,36 +25,52 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { type Adelanto, adelantoDe, mesesDesde } from "@/lib/adelanto"
+import { leerComoPagar } from "@/lib/como-pagar"
+import { constanciasDePago } from "@/lib/constancias"
+import { deudasQueNoCuadran } from "@/lib/deudas"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
+import { envioDe } from "@/lib/envios"
+import { diaDeCalendario, ZONA_HORARIA } from "@/lib/fechas"
+import { aFoto, CAMPOS_DE_FOTO } from "@/lib/fotos"
 import { ServiceType } from "@/lib/generated/prisma/enums"
 import { paymentMethodLabels } from "@/lib/labels"
+import { lecturasPrevias, medidorPrevio } from "@/lib/lecturas"
 import { origenDeLaPeticion } from "@/lib/origen"
+import { familiasQuePagan, pagoInicial } from "@/lib/pagos"
 import { previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
-import { roundToStep } from "@/lib/statements"
+import { roundToStep } from "@/lib/prorrateo"
 import { requireAdminPage } from "@/lib/viewer"
 import { enlaceWhatsApp, mensajeEstadoDeCuenta } from "@/lib/whatsapp"
 
+import { EnlaceDeEnvio } from "@/components/enlace-de-envio"
+
+import { AccionesPago } from "../../_components/acciones-pago"
 import { ChargeStatusDot } from "../../_components/charge-status"
-import { DeleteButton } from "../../_components/delete-button"
 import { FormDialog } from "../../_components/form-dialog"
 import { MobileList, MobileListItem } from "../../_components/mobile-list"
 import {
   addPayment,
   carryForwardDebt,
-  deletePayment,
   pullPreviousBalances,
   saveElectricity,
   saveOtherCharges,
   togglePeriodStatus,
   updatePeriod,
 } from "../actions"
+import { marcarEnvio } from "../envios"
 import { PeriodForm } from "../period-form"
-import { ElectricityForm, type ElectricityInitial } from "./electricity-form"
+import {
+  ElectricityForm,
+  type ElectricityInitial,
+  type FotosDelMes,
+} from "./electricity-form"
 import {
   OtherChargesForm,
   type OtherChargesInitial,
 } from "./other-charges-form"
+import { PagoReciboForm } from "./pago-recibo-form"
 import { PaymentForm } from "./payment-form"
 import {
   IrASeccion,
@@ -78,6 +95,18 @@ const shortDate = new Intl.DateTimeFormat("es-PE", {
   month: "short",
   // Los pagos se guardan a medianoche UTC (ver lib/fechas.ts).
   timeZone: "UTC",
+})
+
+const longDate = new Intl.DateTimeFormat("es-PE", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+})
+// Un envío es un instante, no un día del calendario: se ve con la hora de Lima.
+const diaEnLima = new Intl.DateTimeFormat("es-PE", {
+  day: "numeric",
+  month: "short",
+  timeZone: ZONA_HORARIA,
 })
 
 export default async function PeriodoWorkspacePage({
@@ -158,17 +187,23 @@ export default async function PeriodoWorkspacePage({
       a.family.name.localeCompare(b.family.name)
   )
 
-  const bill = service
-    ? await prisma.bill.findUnique({
-        where: { periodId_serviceId: { periodId, serviceId: service.id } },
-      })
-    : null
-
-  const readings = service
-    ? await prisma.reading.findMany({
-        where: { periodId, serviceId: service.id },
-      })
-    : []
+  const [bill, readings, photos] = service
+    ? await Promise.all([
+        prisma.bill.findUnique({
+          where: { periodId_serviceId: { periodId, serviceId: service.id } },
+        }),
+        prisma.reading.findMany({
+          where: { periodId, serviceId: service.id },
+        }),
+        prisma.photo.findMany({
+          where: { periodId, serviceId: service.id },
+          select: CAMPOS_DE_FOTO,
+        }),
+      ])
+    : [null, [], []]
+  const fotos: FotosDelMes = Object.fromEntries(
+    photos.map((p) => [p.slot, aFoto(p)])
+  )
 
   const readingsInitial: ElectricityInitial["readings"] = {}
   for (const r of readings) {
@@ -180,25 +215,11 @@ export default async function PeriodoWorkspacePage({
 
   const isOpen = period.status === "OPEN"
   const previous = await previousPeriodOf(period.year, period.month)
-  const [earlierReadings, previousStatements] = await Promise.all([
-    service
-      ? prisma.reading.findMany({
-          where: {
-            serviceId: service.id,
-            period: {
-              OR: [
-                { year: { lt: period.year } },
-                { year: period.year, month: { lt: period.month } },
-              ],
-            },
-          },
-          select: {
-            familyId: true,
-            current: true,
-            period: { select: { year: true, month: true, label: true } },
-          },
-        })
-      : [],
+  // La lectura anterior sigue a la última de cada medidor. Se precarga en los
+  // meses abiertos; uno cerrado muestra solo lo que tiene guardado.
+  const [previas, previousMeter, previousStatements] = await Promise.all([
+    service ? lecturasPrevias(service.id, period) : new Map<number, never>(),
+    service ? medidorPrevio(service.id, period) : null,
     previous
       ? prisma.statement.findMany({
           where: { periodId: previous.id },
@@ -206,55 +227,32 @@ export default async function PeriodoWorkspacePage({
         })
       : [],
   ])
-
-  // La lectura anterior de un mes es la lectura actual del último mes con
-  // lectura de esa familia. Se usa para precargarla y para avisar si no cuadra.
-  const previousReadings: Record<number, { label: string; current: number }> =
-    {}
-  const previousIndex: Record<number, number> = {}
-  for (const r of earlierReadings) {
-    const index = r.period.year * 12 + r.period.month
-    if (index > (previousIndex[r.familyId] ?? -1)) {
-      previousIndex[r.familyId] = index
-      previousReadings[r.familyId] = {
-        label: r.period.label,
-        current: r.current,
+  if (isOpen) {
+    for (const [familyId, previa] of previas) {
+      readingsInitial[familyId] ??= {
+        previous: String(previa.current),
+        current: "",
       }
-    }
-  }
-  const prefilledFrom = new Set<string>()
-  for (const fam of families) {
-    const last = previousReadings[fam.id]
-    if (fam.hasSubmeter && !readingsInitial[fam.id] && last) {
-      readingsInitial[fam.id] = { previous: String(last.current), current: "" }
-      prefilledFrom.add(last.label)
     }
   }
 
   // Deuda anterior que ya no coincide con el saldo del mes previo (un pago
   // tardío o una edición a mano). Solo se avisa en períodos abiertos.
-  const previousBalance = new Map(
-    previousStatements.map((s) => [s.familyId, Number(s.balance)])
-  )
-  const carriedByFamily = new Map(
-    statements.map((s) => [s.familyId, Number(s.carriedDebt)])
-  )
-  const debtMismatches =
+  const descuadres =
     isOpen && previous
-      ? families
-          .map((fam) => ({
-            id: fam.id,
-            name: fam.name,
-            carried: carriedByFamily.get(fam.id) ?? 0,
-            expected: previousBalance.get(fam.id) ?? 0,
-          }))
-          .filter((m) => Math.abs(m.carried - m.expected) > 0.005)
+      ? deudasQueNoCuadran(families, statements, previousStatements)
       : []
 
   const initial: ElectricityInitial = {
     totalAmount: bill ? bill.totalAmount.toString() : "",
-    totalMeterKwh: bill?.totalKwh != null ? String(bill.totalKwh) : "",
-    issueDate: bill?.issueDate ? bill.issueDate.toISOString().slice(0, 10) : "",
+    billedKwh: String(bill?.billedKwh ?? ""),
+    issueDate: diaDeCalendario(bill?.issueDate),
+    meterPrev: String(
+      bill?.meterPrev ?? (isOpen ? previousMeter?.current : null) ?? ""
+    ),
+    meterCurr: String(bill?.meterCurr ?? ""),
+    readingDate: diaDeCalendario(bill?.readingDate),
+    totalMeterKwh: String(bill?.totalKwh ?? ""),
     readings: readingsInitial,
   }
 
@@ -288,7 +286,7 @@ export default async function PeriodoWorkspacePage({
       valor: "cargos",
       nombre: "Otros cargos",
       corto: "Cargos",
-      aviso: debtMismatches.length > 0,
+      aviso: descuadres.length > 0,
     },
     { valor: "estado", nombre: "Estado de cuenta", corto: "Saldos" },
     { valor: "pagos", nombre: "Pagos", cuenta: payments.length },
@@ -296,10 +294,29 @@ export default async function PeriodoWorkspacePage({
 
   // Cada estado de cuenta se puede mandar por WhatsApp con un enlace de solo
   // lectura, para las familias que no entran a la app.
-  const origen = await origenDeLaPeticion()
+  const [origen, constancias, comoPagar, desdeEsteMes] = await Promise.all([
+    origenDeLaPeticion(),
+    constanciasDePago(payments),
+    leerComoPagar(),
+    mesesDesde(period),
+  ])
+
+  const quienesPagan = familiasQuePagan(families, statements)
+  const accionesDelPago = (p: (typeof payments)[number], compacto = false) => (
+    <AccionesPago
+      id={p.id}
+      familia={p.family.name}
+      periodo={period.label}
+      pago={pagoInicial(p)}
+      familias={quienesPagan}
+      constancia={constancias.get(p.id)}
+      compacto={compacto}
+    />
+  )
   const accionesDe = (s: (typeof statements)[number]) => (
     <AccionesEstado
       familia={s.family.name}
+      alEnviar={marcarEnvio.bind(null, periodId, s.familyId, true)}
       estadoHref={`/estado/${periodId}/${s.familyId}`}
       whatsappHref={enlaceWhatsApp(
         mensajeEstadoDeCuenta({
@@ -309,6 +326,7 @@ export default async function PeriodoWorkspacePage({
           deudaAnterior: Number(s.carriedDebt),
           pagado: Number(s.paymentsTotal),
           saldo: Number(s.balance),
+          pago: { limite: period.dueDate, comoPagar },
           enlace: `${origen}${rutaEstadoPublico(periodId, s.familyId)}`,
         })
       )}
@@ -333,7 +351,10 @@ export default async function PeriodoWorkspacePage({
             )}
           </div>
           <p className="text-sm text-muted-foreground">
-            Consumo de {period.days} días · prorrateo de luz
+            Consumo de {period.days} días
+            {period.dueDate
+              ? ` · pagar hasta el ${longDate.format(period.dueDate)}`
+              : " · prorrateo de luz"}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -342,24 +363,27 @@ export default async function PeriodoWorkspacePage({
               {isOpen ? "Cerrar período" : "Reabrir período"}
             </Button>
           </form>
-          <FormDialog
-            title="Editar período"
-            description={`Actualiza la configuración de ${period.label}.`}
-            label="Editar período"
-            mode="custom"
-          >
-            <PeriodForm
-              action={updatePeriod.bind(null, periodId)}
-              submitLabel="Guardar cambios"
-              modal
-              initial={{
-                year: period.year,
-                month: period.month,
-                days: period.days,
-                status: period.status,
-              }}
-            />
-          </FormDialog>
+          {isOpen ? (
+            <FormDialog
+              title="Editar período"
+              description={`Actualiza la configuración de ${period.label}.`}
+              label="Editar período"
+              mode="custom"
+            >
+              <PeriodForm
+                action={updatePeriod.bind(null, periodId)}
+                submitLabel="Guardar cambios"
+                modal
+                initial={{
+                  year: period.year,
+                  month: period.month,
+                  days: period.days,
+                  status: period.status,
+                  dueDate: diaDeCalendario(period.dueDate),
+                }}
+              />
+            </FormDialog>
+          ) : null}
         </div>
       </div>
 
@@ -423,15 +447,21 @@ export default async function PeriodoWorkspacePage({
       ) : (
         <SeccionesPeriodo inicial={seccionInicial} pestanas={pestanas}>
           <TabsPanel value="lecturas" keepMounted>
+            {isOpen ? null : <AvisoCerrado mes={period.label} />}
             {service ? (
               <ElectricityForm
+                // Como en Otros cargos: al guardar se rehace con lo que quedó
+                // en la base (la lectura anterior deducida, por ejemplo).
+                key={JSON.stringify(initial)}
                 action={saveElectricity.bind(null, periodId)}
+                periodId={periodId}
                 serviceId={service.id}
                 families={families}
                 initial={initial}
-                previousReadings={previousReadings}
-                prefilledFrom={[...prefilledFrom]}
-                checkContinuity={isOpen}
+                fotos={fotos}
+                previousReadings={Object.fromEntries(previas)}
+                previousMeter={previousMeter}
+                cerrado={!isOpen}
               />
             ) : (
               <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -446,7 +476,8 @@ export default async function PeriodoWorkspacePage({
           </TabsPanel>
 
           <TabsPanel value="cargos" keepMounted>
-            {debtMismatches.length > 0 && previous ? (
+            {isOpen ? null : <AvisoCerrado mes={period.label} />}
+            {descuadres.length > 0 && previous ? (
               <div className="flex flex-col gap-3 rounded-xl bg-amber-500/10 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:text-amber-200">
                 <div>
                   <p className="font-medium">
@@ -454,10 +485,10 @@ export default async function PeriodoWorkspacePage({
                     {previous.label}
                   </p>
                   <ul className="mt-1 flex flex-col gap-0.5 opacity-85">
-                    {debtMismatches.map((m) => (
-                      <li key={m.id}>
-                        {m.name}: deuda anterior {soles.format(m.carried)},
-                        saldo de {previous.label} {soles.format(m.expected)}
+                    {descuadres.map((d) => (
+                      <li key={d.id}>
+                        {d.name}: deuda anterior {soles.format(d.anotada)},
+                        saldo de {previous.label} {soles.format(d.saldo)}
                       </li>
                     ))}
                   </ul>
@@ -488,6 +519,7 @@ export default async function PeriodoWorkspacePage({
                 families={families}
                 services={otherServices}
                 initial={otherInitial}
+                cerrado={!isOpen}
               />
             )}
           </TabsPanel>
@@ -517,7 +549,13 @@ export default async function PeriodoWorkspacePage({
                           key={s.id}
                           leading={<Avatar name={s.family.name} size="sm" />}
                           title={s.family.name}
-                          meta={`Pagó ${soles.format(Number(s.paymentsTotal))} de ${soles.format(total)}`}
+                          meta={
+                            <>
+                              Pagó {soles.format(Number(s.paymentsTotal))} de{" "}
+                              {soles.format(total)}
+                              <EstadoDeEnvio cuenta={s} />
+                            </>
+                          }
                           value={soles.format(Number(s.balance))}
                           valueMeta={
                             <ChargeStatusDot
@@ -556,6 +594,10 @@ export default async function PeriodoWorkspacePage({
                             <TableRow key={s.id}>
                               <TableCell className="font-medium">
                                 {s.family.name}
+                                <EstadoDeEnvio
+                                  cuenta={s}
+                                  className="text-xs font-normal text-muted-foreground"
+                                />
                               </TableCell>
                               <TableCell className="text-right tabular-nums">
                                 {soles.format(cargos)}
@@ -619,11 +661,19 @@ export default async function PeriodoWorkspacePage({
               >
                 <PaymentForm
                   action={addPayment.bind(null, periodId)}
-                  families={families}
-                  modal
+                  families={quienesPagan}
                 />
               </FormDialog>
             </div>
+            {bill && service ? (
+              <PagoDelRecibo
+                recibo={bill}
+                servicio={service.name}
+                mes={period.label}
+                adelanto={adelantoDe(bill, desdeEsteMes)}
+                pendiente={isOpen || desdeEsteMes.length === 1}
+              />
+            ) : null}
             {payments.length > 0 ? (
               <div className="overflow-hidden rounded-2xl border border-transparent glass">
                 <MobileList>
@@ -634,12 +684,7 @@ export default async function PeriodoWorkspacePage({
                       title={p.family.name}
                       meta={`${shortDate.format(p.paidAt)} · ${paymentMethodLabels[p.method]}`}
                       value={soles.format(Number(p.amount))}
-                      action={
-                        <form action={deletePayment}>
-                          <input type="hidden" name="id" value={p.id} />
-                          <DeleteButton confirmText="El pago se quitará del historial y el saldo de la familia se recalculará." />
-                        </form>
-                      }
+                      action={accionesDelPago(p, true)}
                     />
                   ))}
                 </MobileList>
@@ -652,7 +697,9 @@ export default async function PeriodoWorkspacePage({
                         <TableHead>Método</TableHead>
                         <TableHead>Nota</TableHead>
                         <TableHead className="text-right">Monto</TableHead>
-                        <TableHead className="w-12" />
+                        <TableHead className="w-32">
+                          <span className="sr-only">Acciones</span>
+                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -674,10 +721,7 @@ export default async function PeriodoWorkspacePage({
                             {soles.format(Number(p.amount))}
                           </TableCell>
                           <TableCell className="text-right">
-                            <form action={deletePayment}>
-                              <input type="hidden" name="id" value={p.id} />
-                              <DeleteButton confirmText="El pago se quitará del historial y el saldo de la familia se recalculará." />
-                            </form>
+                            {accionesDelPago(p)}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -702,10 +746,12 @@ function AccionesEstado({
   familia,
   estadoHref,
   whatsappHref,
+  alEnviar,
 }: {
   familia: string
   estadoHref: string
   whatsappHref: string
+  alEnviar: () => Promise<void>
 }) {
   const icono = cn(
     buttonVariants({ variant: "ghost", size: "icon-sm" }),
@@ -713,16 +759,15 @@ function AccionesEstado({
   )
   return (
     <div className="flex items-center justify-end gap-0.5">
-      <a
+      <EnlaceDeEnvio
         href={whatsappHref}
-        target="_blank"
-        rel="noopener noreferrer"
+        alEnviar={alEnviar}
         aria-label={`Enviar el estado de cuenta de ${familia} por WhatsApp`}
         title="Enviar por WhatsApp"
         className={icono}
       >
         <IconoMensajeCobro />
-      </a>
+      </EnlaceDeEnvio>
       <Link
         href={estadoHref}
         aria-label={`Estado de cuenta de ${familia}`}
@@ -732,6 +777,126 @@ function AccionesEstado({
         <IconoEstadoCuenta />
       </Link>
     </div>
+  )
+}
+
+/** Cuándo se le pagó el recibo a la empresa y cuánto hubo que adelantar. */
+function PagoDelRecibo({
+  recibo,
+  servicio,
+  mes,
+  adelanto,
+  pendiente,
+}: {
+  recibo: { id: number; totalAmount: unknown; paidAt: Date | null }
+  servicio: string
+  mes: string
+  adelanto: Adelanto
+  /** Sin fecha en el mes en curso falta pagarlo; en uno viejo, solo anotarla. */
+  pendiente: boolean
+}) {
+  const nombre = `Recibo de ${servicio.toLowerCase()}`
+  const { paidAt } = recibo
+  return (
+    <div className="flex flex-col gap-4 rounded-2xl border border-transparent glass p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div>
+        <h2 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-semibold">
+          {nombre}: {soles.format(Number(recibo.totalAmount))}
+          {paidAt ? (
+            <Badge variant="success">Pagado</Badge>
+          ) : pendiente ? (
+            <Badge variant="warning">Por pagar</Badge>
+          ) : (
+            <Badge variant="muted">Sin fecha de pago</Badge>
+          )}
+        </h2>
+        <p className="mt-1 max-w-prose text-sm text-pretty text-muted-foreground">
+          {paidAt || pendiente
+            ? textoDelAdelanto(paidAt, adelanto)
+            : "Si anotas qué día lo pagaste, verás cuánto adelantaste."}
+        </p>
+      </div>
+      <FormDialog
+        title={nombre}
+        description={`Lo que se le paga a la empresa por ${mes}.`}
+        label={paidAt ? "Cambiar fecha" : "Anotar pago"}
+        mode="custom"
+        className="shrink-0"
+      >
+        <PagoReciboForm
+          billId={recibo.id}
+          pagadoEl={diaDeCalendario(recibo.paidAt)}
+        />
+      </FormDialog>
+    </div>
+  )
+}
+
+function textoDelAdelanto(
+  paidAt: Date | null,
+  { cubierto, adelantado, porRecuperar, conDeudaAnterior }: Adelanto
+) {
+  // Sin esto parecería que falta plata: pagaron más de lo que cubre el recibo.
+  const nota = conDeudaAnterior
+    ? " Lo que pagan cubre primero las deudas anteriores."
+    : ""
+  if (!paidAt) {
+    if (adelantado === 0) return "Las familias ya lo cubrieron completo."
+    return cubierto === 0
+      ? `Las familias todavía no cubren nada: si lo pagas hoy, lo adelantas completo.${nota}`
+      : `Las familias ya cubrieron ${soles.format(cubierto)}: si lo pagas hoy, adelantas ${soles.format(adelantado)}.${nota}`
+  }
+  const dia = longDate.format(paidAt)
+  if (adelantado === 0) {
+    return `Lo pagaste el ${dia} sin adelantar nada: las familias ya lo habían cubierto.`
+  }
+  const adelanto =
+    cubierto === 0
+      ? `Lo pagaste el ${dia} y lo adelantaste completo.`
+      : `Lo pagaste el ${dia}. Las familias habían cubierto ${soles.format(cubierto)} y adelantaste ${soles.format(adelantado)}.`
+  return porRecuperar === 0
+    ? `${adelanto} Ya lo recuperaste.`
+    : `${adelanto} Te falta recuperar ${soles.format(porRecuperar)}.${nota}`
+}
+
+/** Si a la familia ya se le mandó su estado de cuenta, bajo su nombre. */
+function EstadoDeEnvio({
+  cuenta,
+  className,
+}: {
+  cuenta: Parameters<typeof envioDe>[0]
+  className?: string
+}) {
+  const envio = envioDe(cuenta)
+  if (envio === "no-debe") return null
+  return (
+    <span
+      className={cn(
+        "block",
+        className,
+        envio === "cambio" && "text-amber-700 dark:text-amber-400"
+      )}
+    >
+      {envio === "falta"
+        ? "Sin enviar"
+        : envio === "cambio"
+          ? "Cambió después de enviarlo"
+          : `Enviado el ${diaEnLima.format(cuenta.sentAt!)}`}
+    </span>
+  )
+}
+
+/** Por qué un mes cerrado no deja escribir, y qué hacer si hay que corregirlo. */
+function AvisoCerrado({ mes }: { mes: string }) {
+  return (
+    <p className="flex gap-3 rounded-xl bg-muted/55 px-4 py-3 text-sm text-pretty text-muted-foreground">
+      <IconoCandado className="mt-0.5 size-4 shrink-0" />
+      <span>
+        <span className="font-medium text-foreground">{mes} está cerrado.</span>{" "}
+        Sus lecturas, fotos y cargos ya no cambian; los pagos se pueden seguir
+        registrando. Si hay que corregir algo, reabre el período.
+      </span>
+    </p>
   )
 }
 
