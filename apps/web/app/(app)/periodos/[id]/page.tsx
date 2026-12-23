@@ -566,8 +566,8 @@ export default async function PeriodoWorkspacePage({
               </div>
             ) : (
               <>
-                <div className="overflow-hidden rounded-2xl border border-transparent glass">
-                  <MobileList>
+                <div className="@container overflow-hidden rounded-2xl border border-transparent glass">
+                  <MobileList className="@4xl:hidden">
                     {statements.map((s) => {
                       const total =
                         Number(s.chargesTotal) + Number(s.carriedDebt)
@@ -597,7 +597,7 @@ export default async function PeriodoWorkspacePage({
                       )
                     })}
                   </MobileList>
-                  <div className="hidden sm:block">
+                  <div className="hidden @4xl:block">
                     <Table>
                       <TableHeader>
                         <TableRow>
@@ -713,8 +713,8 @@ export default async function PeriodoWorkspacePage({
               />
             ) : null}
             {payments.length > 0 ? (
-              <div className="overflow-hidden rounded-2xl border border-transparent glass">
-                <MobileList>
+              <div className="@container overflow-hidden rounded-2xl border border-transparent glass">
+                <MobileList className="@2xl:hidden">
                   {payments.map((p) => (
                     <MobileListItem
                       key={p.id}
@@ -726,7 +726,7 @@ export default async function PeriodoWorkspacePage({
                     />
                   ))}
                 </MobileList>
-                <div className="hidden sm:block">
+                <div className="hidden @2xl:block">
                   <Table>
                     <TableHeader>
                       <TableRow>

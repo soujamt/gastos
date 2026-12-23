@@ -101,7 +101,7 @@ export default async function ServiciosPage() {
             { icon: IconoActividad, label: `${activeCount} activos` },
           ]}
         >
-          <MobileList>
+          <MobileList className="@xl:hidden">
             {services.map((service) => (
               <MobileListItem
                 key={service.id}
@@ -114,7 +114,7 @@ export default async function ServiciosPage() {
               />
             ))}
           </MobileList>
-          <div className="hidden sm:block">
+          <div className="hidden @xl:block">
             <Table>
               <TableHeader>
                 <TableRow>

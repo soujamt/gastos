@@ -3,11 +3,15 @@ import type { ReactNode } from "react"
 import { cn } from "@workspace/ui/lib/utils"
 
 /**
- * Versión para celular de una tabla ancha. Debajo de `sm` cada fila se vuelve
- * un renglón con lo esencial (quién, cuándo y cuánto) y el monto siempre a la
- * vista, en vez de esconderlo tras un desplazamiento horizontal. La tabla
- * completa se muestra desde `sm` envuelta en `hidden sm:block`. Los textos bajan
+ * Lo que se ve de una tabla cuando no cabe: cada fila se vuelve un renglón con
+ * lo esencial (quién, cuándo y cuánto), con el monto y los botones siempre a la
+ * vista en vez de escondidos tras un desplazamiento horizontal. Los textos bajan
  * de línea en vez de cortarse: un "Pagó S/ 0.00 d…" no dice cuánto falta.
+ *
+ * Cuál de las dos se muestra lo decide el ancho del panel, no el de la pantalla:
+ * en una tablet o con el celular echado, el menú lateral le quita sitio a la
+ * tabla. Cada página pone su corte en ambas, donde la suya ya entra completa:
+ * `@xl:hidden` en la lista y `hidden @xl:block` en la tabla.
  */
 export function MobileList({
   children,
@@ -17,9 +21,7 @@ export function MobileList({
   className?: string
 }) {
   return (
-    <ul className={cn("divide-y divide-border/70 sm:hidden", className)}>
-      {children}
-    </ul>
+    <ul className={cn("divide-y divide-border/70", className)}>{children}</ul>
   )
 }
 

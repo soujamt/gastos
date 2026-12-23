@@ -222,7 +222,7 @@ export default async function PagosPage({
                 {elegida?.name} no tiene pagos en {year}.
               </p>
             ) : null}
-            <MobileList>
+            <MobileList className="@4xl:hidden">
               {payments.map((p) => (
                 <MobileListItem
                   key={p.id}
@@ -241,7 +241,7 @@ export default async function PagosPage({
                 />
               ))}
             </MobileList>
-            <div className={cn("hidden", payments.length > 0 && "sm:block")}>
+            <div className={cn("hidden", payments.length > 0 && "@4xl:block")}>
               <Table>
                 <TableHeader>
                   <TableRow>

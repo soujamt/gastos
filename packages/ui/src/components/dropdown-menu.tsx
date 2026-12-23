@@ -10,7 +10,8 @@ const DropdownMenuTrigger = Menu.Trigger
 
 /**
  * Menú desplegable (Base UI): sale del disparador y escala desde él. El foco,
- * las flechas, Escape y el cierre al elegir los maneja Base UI.
+ * las flechas, Escape y el cierre al elegir los maneja Base UI. Si no cabe, como
+ * con el celular echado, se desplaza por dentro.
  */
 function DropdownMenuContent({
   className,
@@ -34,7 +35,7 @@ function DropdownMenuContent({
       >
         <Menu.Popup
           className={cn(
-            "min-w-48 origin-[var(--transform-origin)] rounded-xl border border-transparent glass-overlay p-1.5 text-popover-foreground outline-none",
+            "max-h-[var(--available-height)] min-w-48 origin-[var(--transform-origin)] overflow-y-auto overscroll-contain rounded-xl border border-transparent glass-overlay p-1.5 text-popover-foreground outline-none",
             "transition-opacity duration-150 ease-out data-ending-style:opacity-0 data-ending-style:duration-100 data-starting-style:opacity-0",
             "motion-safe:transition-[opacity,scale] motion-safe:data-ending-style:scale-[0.98] motion-safe:data-starting-style:scale-[0.98]",
             className

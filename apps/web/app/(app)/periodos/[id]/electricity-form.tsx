@@ -598,10 +598,10 @@ export function ElectricityForm({
         </p>
       ) : null}
 
-      {/* Debajo de sm cada familia es una tarjeta (ver tarjetas-movil.ts). */}
-      <div className="overflow-hidden rounded-xl border">
-        <Table className="max-sm:block">
-          <TableHeader className="max-sm:hidden">
+      {/* Si no cabe, cada familia es una tarjeta (ver tarjetas-movil.ts). */}
+      <div className="@container overflow-hidden rounded-xl border">
+        <Table className="@max-2xl:block">
+          <TableHeader className="@max-2xl:hidden">
             <TableRow>
               <TableHead>Familia</TableHead>
               <TableHead className="w-32">Lect. anterior</TableHead>
@@ -612,7 +612,7 @@ export function ElectricityForm({
               <TableHead className="w-28 text-right">A pagar</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody className="max-sm:block">
+          <TableBody className="@max-2xl:block">
             {submetered.map((fam) => {
               const r = readings[fam.id] ?? { previous: "", current: "" }
               const share = shareById.get(fam.id)
@@ -633,17 +633,17 @@ export function ElectricityForm({
               return (
                 <Fragment key={fam.id}>
                   <TableRow className={cn(filaTarjeta, nota && "border-b-0")}>
-                    <TableCell className="font-medium max-sm:p-0">
+                    <TableCell className="font-medium @max-2xl:p-0">
                       {fam.name}
                       {fam.active ? null : <Aclaracion>inactiva</Aclaracion>}
                       {fam.opcional ? (
                         <Aclaracion>no entró en este mes</Aclaracion>
                       ) : null}
-                      <span className="block text-xs font-normal text-muted-foreground tabular-nums sm:hidden">
+                      <span className="block text-xs font-normal text-muted-foreground tabular-nums @2xl:hidden">
                         {kwh} kWh · {pct}%
                       </span>
                     </TableCell>
-                    <TableCell className="max-sm:order-2 max-sm:p-0">
+                    <TableCell className="@max-2xl:order-2 @max-2xl:p-0">
                       <label
                         htmlFor={`prev_${fam.id}`}
                         className={etiquetaCampo}
@@ -673,7 +673,7 @@ export function ElectricityForm({
                         {candado.marca}
                       </div>
                     </TableCell>
-                    <TableCell className="max-sm:order-3 max-sm:p-0">
+                    <TableCell className="@max-2xl:order-3 @max-2xl:p-0">
                       <label
                         htmlFor={`curr_${fam.id}`}
                         className={etiquetaCampo}
@@ -696,7 +696,7 @@ export function ElectricityForm({
                       />
                     </TableCell>
                     {conFotos ? (
-                      <TableCell className="max-sm:order-4 max-sm:col-span-2 max-sm:p-0 max-sm:empty:hidden">
+                      <TableCell className="@max-2xl:order-4 @max-2xl:col-span-2 @max-2xl:p-0 @max-2xl:empty:hidden">
                         {foto(
                           lugarDeFamilia(fam.id),
                           `Medidor de ${fam.name}`,
@@ -704,21 +704,21 @@ export function ElectricityForm({
                         )}
                       </TableCell>
                     ) : null}
-                    <TableCell className="text-right tabular-nums max-sm:hidden">
+                    <TableCell className="text-right tabular-nums @max-2xl:hidden">
                       {kwh}
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground tabular-nums max-sm:hidden">
+                    <TableCell className="text-right text-muted-foreground tabular-nums @max-2xl:hidden">
                       {pct}%
                     </TableCell>
-                    <TableCell className="text-right font-medium tabular-nums max-sm:order-1 max-sm:p-0">
+                    <TableCell className="text-right font-medium tabular-nums @max-2xl:order-1 @max-2xl:p-0">
                       {soles.format(share?.amount ?? 0)}
                     </TableCell>
                   </TableRow>
                   {nota ? (
-                    <TableRow className="hover:bg-transparent max-sm:block">
+                    <TableRow className="hover:bg-transparent @max-2xl:block">
                       <TableCell
                         colSpan={7}
-                        className="pt-0 max-sm:block max-sm:pb-4"
+                        className="pt-0 @max-2xl:block @max-2xl:pb-4"
                       >
                         {nota}
                       </TableCell>
@@ -730,29 +730,29 @@ export function ElectricityForm({
 
             {resto ? (
               <TableRow className={cn(filaTarjeta, "bg-muted/30")}>
-                <TableCell className="font-medium max-sm:p-0">
+                <TableCell className="font-medium @max-2xl:p-0">
                   {resto.name}
                   <Aclaracion>
                     {resto.active ? "resto" : "resto, inactiva"}
                   </Aclaracion>
-                  <span className="block text-xs font-normal text-muted-foreground tabular-nums sm:hidden">
+                  <span className="block text-xs font-normal text-muted-foreground tabular-nums @2xl:hidden">
                     {restoConsumption} kWh · {restoPct}% · lo que queda del
                     medidor
                   </span>
                 </TableCell>
                 <TableCell
-                  className="text-xs text-muted-foreground max-sm:hidden"
+                  className="text-xs text-muted-foreground @max-2xl:hidden"
                   colSpan={conFotos ? 3 : 2}
                 >
                   Consumo restante del medidor
                 </TableCell>
-                <TableCell className="text-right tabular-nums max-sm:hidden">
+                <TableCell className="text-right tabular-nums @max-2xl:hidden">
                   {restoConsumption}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums max-sm:hidden">
+                <TableCell className="text-right text-muted-foreground tabular-nums @max-2xl:hidden">
                   {restoPct}%
                 </TableCell>
-                <TableCell className="text-right font-medium tabular-nums max-sm:order-1 max-sm:p-0">
+                <TableCell className="text-right font-medium tabular-nums @max-2xl:order-1 @max-2xl:p-0">
                   {soles.format(shareById.get(resto.id)?.amount ?? 0)}
                 </TableCell>
               </TableRow>

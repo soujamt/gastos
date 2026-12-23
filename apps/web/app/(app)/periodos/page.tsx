@@ -63,7 +63,7 @@ export default async function PeriodosPage() {
     <Link
       href={`/periodos/${period.id}`}
       // En el celular, un blanco más alto que el texto para tocarlo bien.
-      className="hover:text-primary-text hover:underline max-sm:-my-2 max-sm:block max-sm:py-2"
+      className="hover:text-primary-text hover:underline @max-xl:-my-2 @max-xl:block @max-xl:py-2"
     >
       {period.label}
     </Link>
@@ -183,7 +183,7 @@ export default async function PeriodosPage() {
             },
           ]}
         >
-          <MobileList>
+          <MobileList className="@xl:hidden">
             {periods.map((period) => (
               <MobileListItem
                 key={period.id}
@@ -197,7 +197,7 @@ export default async function PeriodosPage() {
               />
             ))}
           </MobileList>
-          <div className="hidden sm:block">
+          <div className="hidden @xl:block">
             <Table>
               <TableHeader>
                 <TableRow>

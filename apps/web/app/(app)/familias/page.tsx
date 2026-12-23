@@ -101,7 +101,7 @@ export default async function FamiliasPage() {
             { icon: IconoActividad, label: `${activeCount} activas` },
           ]}
         >
-          <MobileList>
+          <MobileList className="@xl:hidden">
             {families.map((family) => (
               <MobileListItem
                 key={family.id}
@@ -113,7 +113,7 @@ export default async function FamiliasPage() {
               />
             ))}
           </MobileList>
-          <div className="hidden sm:block">
+          <div className="hidden @xl:block">
             <Table>
               <TableHeader>
                 <TableRow>

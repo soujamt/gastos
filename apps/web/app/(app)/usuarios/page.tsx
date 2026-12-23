@@ -115,7 +115,7 @@ export default async function UsuariosPage() {
           },
         ]}
       >
-        <MobileList>
+        <MobileList className="@3xl:hidden">
           {users.map((user) => (
             <MobileListItem
               key={user.id}
@@ -143,7 +143,7 @@ export default async function UsuariosPage() {
             />
           ))}
         </MobileList>
-        <div className="hidden sm:block">
+        <div className="hidden @3xl:block">
           <Table>
             <TableHeader>
               <TableRow>

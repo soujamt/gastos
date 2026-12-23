@@ -320,10 +320,10 @@ export function OtherChargesForm({
         </div>
       ) : null}
 
-      {/* Debajo de sm cada familia es una tarjeta (ver tarjetas-movil.ts). */}
-      <div className="overflow-hidden rounded-xl border">
-        <Table className="max-sm:block">
-          <TableHeader className="max-sm:hidden">
+      {/* Si no cabe, cada familia es una tarjeta (ver tarjetas-movil.ts). */}
+      <div className="@container overflow-hidden rounded-xl border">
+        <Table className="@max-2xl:block">
+          <TableHeader className="@max-2xl:hidden">
             <TableRow>
               <TableHead>Familia</TableHead>
               <TableHead className="w-36">Deuda anterior</TableHead>
@@ -340,14 +340,14 @@ export function OtherChargesForm({
               ))}
             </TableRow>
           </TableHeader>
-          <TableBody className="max-sm:block">
+          <TableBody className="@max-2xl:block">
             {families.map((fam) => (
               <TableRow key={fam.id} className={filaTarjeta}>
-                <TableCell className="font-medium max-sm:col-span-2 max-sm:p-0">
+                <TableCell className="font-medium @max-2xl:col-span-2 @max-2xl:p-0">
                   {fam.name}
                   {fam.active ? null : <Aclaracion>inactiva</Aclaracion>}
                 </TableCell>
-                <TableCell className="max-sm:p-0">
+                <TableCell className="@max-2xl:p-0">
                   <label htmlFor={`debt_${fam.id}`} className={etiquetaCampo}>
                     Deuda anterior
                     <span className="sr-only"> de {fam.name}</span>
@@ -378,7 +378,7 @@ export function OtherChargesForm({
                 {perFamily.map((s) => {
                   const key = `${s.id}_${fam.id}`
                   return (
-                    <TableCell key={s.id} className="max-sm:p-0">
+                    <TableCell key={s.id} className="@max-2xl:p-0">
                       <label
                         htmlFor={`charge_${key}`}
                         className={etiquetaCampo}
@@ -419,7 +419,7 @@ export function OtherChargesForm({
                 {equal.map((s) => (
                   <TableCell
                     key={s.id}
-                    className="text-right font-medium tabular-nums max-sm:p-0 max-sm:text-left"
+                    className="text-right font-medium tabular-nums @max-2xl:p-0 @max-2xl:text-left"
                   >
                     <span className={etiquetaCampo}>{s.name}</span>
                     {soles.format(equalShares.get(`${s.id}_${fam.id}`) ?? 0)}
