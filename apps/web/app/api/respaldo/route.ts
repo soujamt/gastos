@@ -2,7 +2,9 @@ import { descarga } from "@/lib/descarga"
 import {
   anotarRespaldo,
   archivosDelRespaldo,
-  nombreConFecha,
+  type DatosDelRespaldo,
+  datosDelRespaldo,
+  nombreDelRespaldo,
 } from "@/lib/respaldo"
 import { requireAdminPage } from "@/lib/viewer"
 import { zip } from "@/lib/zip"
@@ -10,19 +12,19 @@ import { zip } from "@/lib/zip"
 /** Todo el sistema en un .zip. Solo administración. */
 export async function GET() {
   await requireAdminPage()
-  return descarga(
-    respaldo(),
-    `${nombreConFecha("respaldo-gastos")}.zip`,
-    "application/zip"
-  )
+  const datos = await datosDelRespaldo()
+  return descarga(respaldo(datos), nombreDelRespaldo(datos), "application/zip")
 }
 
 /**
- * Queda anotado cuando ya se envió entero, pero con la hora en que empezó: lo
- * que cambie mientras se descarga no va adentro.
+ * El archivo no se guarda en el sistema: solo queda anotado, y recién cuando ya
+ * se envió entero. Una descarga cancelada no cuenta.
  */
-async function* respaldo() {
-  const inicio = new Date()
-  yield* zip(archivosDelRespaldo())
-  await anotarRespaldo(inicio)
+async function* respaldo(datos: DatosDelRespaldo) {
+  let peso = 0
+  for await (const parte of zip(archivosDelRespaldo(datos))) {
+    peso += parte.length
+    yield parte
+  }
+  await anotarRespaldo(datos, peso)
 }

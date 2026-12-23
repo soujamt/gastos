@@ -12,19 +12,24 @@
 export const ZONA_HORARIA = "America/Lima"
 
 // Por partes y no con un formato de país: el orden no depende del idioma.
-const diaEnLima = new Intl.DateTimeFormat("en-US", {
+const formatoDeDia = new Intl.DateTimeFormat("en-US", {
   timeZone: ZONA_HORARIA,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
 })
 
-/** Hoy en Lima como "AAAA-MM-DD", el valor de un `<input type="date">`. */
-export function hoyEnLima(): string {
+/** Qué día era en Lima en ese instante, como "AAAA-MM-DD". */
+export function diaEnLima(instante: Date): string {
   const partes = Object.fromEntries(
-    diaEnLima.formatToParts(new Date()).map((p) => [p.type, p.value])
+    formatoDeDia.formatToParts(instante).map((p) => [p.type, p.value])
   )
   return `${partes.year}-${partes.month}-${partes.day}`
+}
+
+/** Hoy en Lima como "AAAA-MM-DD", el valor de un `<input type="date">`. */
+export function hoyEnLima(): string {
+  return diaEnLima(new Date())
 }
 
 /** El mes en curso en Lima: año y mes (1 a 12). */

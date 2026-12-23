@@ -5,7 +5,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { prisma } from "../lib/prisma"
-import { archivosDelRespaldo } from "../lib/respaldo"
+import { archivosDelRespaldo, datosDelRespaldo } from "../lib/respaldo"
 
 /**
  * Saca toda la base a una carpeta, con lo mismo que trae el respaldo que se
@@ -17,9 +17,9 @@ async function main() {
   const carpeta = process.env.EXPORT_DIR ?? join(here, "data", "respaldo")
 
   let archivos = 0
-  for await (const { nombre, datos } of archivosDelRespaldo({
-    conContrasenas: true,
-  })) {
+  for await (const { nombre, datos } of archivosDelRespaldo(
+    await datosDelRespaldo({ conContrasenas: true })
+  )) {
     const destino = join(carpeta, nombre)
     mkdirSync(dirname(destino), { recursive: true })
     writeFileSync(destino, datos)

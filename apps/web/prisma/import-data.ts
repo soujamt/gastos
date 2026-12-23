@@ -71,6 +71,7 @@ async function main() {
       await tx.service.deleteMany()
       await tx.family.deleteMany()
       await tx.appSetting.deleteMany()
+      await tx.backup.deleteMany()
 
       // Las fechas y los montos van como texto: Prisma los convierte.
       await tx.family.createMany({ data: data.families as never })
@@ -83,6 +84,7 @@ async function main() {
       await tx.payment.createMany({ data: (data.payments ?? []) as never })
       await tx.statement.createMany({ data: (data.statements ?? []) as never })
       await tx.appSetting.createMany({ data: (data.settings ?? []) as never })
+      await tx.backup.createMany({ data: (data.backups ?? []) as never })
       for (const foto of fotos) await tx.photo.create({ data: foto as never })
 
       // Las secuencias quedan en 1 tras insertar ids explícitos: se reajustan
@@ -98,6 +100,7 @@ async function main() {
         "Payment",
         "Statement",
         "Photo",
+        "Backup",
       ]) {
         await tx.$executeRawUnsafe(
           `SELECT setval(pg_get_serial_sequence('"${tabla}"', 'id'), GREATEST((SELECT MAX(id) FROM "${tabla}"), 1))`

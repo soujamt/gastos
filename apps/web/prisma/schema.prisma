@@ -269,6 +269,20 @@ model LoginAttempt {
   @@index([email, createdAt])
 }
 
+// Registro de los respaldos descargados. El archivo no queda en el sistema: lo
+// guarda quien lo bajó.
+model Backup {
+  id        Int      @id @default(autoincrement())
+  fileName  String
+  size      Int // bytes del .zip
+  // Cuánto llevaba
+  periods   Int
+  payments  Int
+  photos    Int
+  // La hora de los datos, no la del final de la descarga
+  createdAt DateTime @default(now())
+}
+
 // ─────────────────────────── Ajustes ───────────────────────────
 
 /// Ajustes de la app para todos los usuarios (p. ej. el color del sistema).

@@ -107,10 +107,11 @@ export function tipoDeFoto(bytes: Uint8Array): TipoDeFoto | null {
   return null
 }
 
-/** "96 KB" o "3.4 MB", con un espacio que no se parte al bajar de línea. */
+/**
+ * "96 KB" o "3.4 MB", con un espacio que no se parte al bajar de línea. De a
+ * mil, como los muestran una Mac y un iPhone: así coincide con el archivo.
+ */
 export function pesoLegible(bytes: number): string {
-  const kb = bytes / 1024
-  return kb < 1000
-    ? `${Math.max(1, Math.round(kb))}\u00a0KB`
-    : `${(kb / 1024).toFixed(1)}\u00a0MB`
+  const kb = Math.max(1, Math.round(bytes / 1000))
+  return kb < 1000 ? `${kb}\u00a0KB` : `${(bytes / 1e6).toFixed(1)}\u00a0MB`
 }

@@ -1,4 +1,4 @@
-import { hoyEnLima } from "@/lib/fechas"
+import { diaEnLima, hoyEnLima, ZONA_HORARIA } from "@/lib/fechas"
 import type {
   Family,
   Period,
@@ -8,8 +8,6 @@ import type {
 import { libroDeGastos } from "@/lib/libro-de-gastos"
 import { prisma } from "@/lib/prisma"
 import type { Archivo } from "@/lib/zip"
-
-const CLAVE_ULTIMO_RESPALDO = "ultimo-respaldo"
 
 // La marca del comienzo le dice a cualquier editor que el texto lleva tildes.
 const LEEME = `\uFEFFRESPALDO DE GASTOSFAM
@@ -50,15 +48,17 @@ function rutaDeFoto(
   return `fotos/${mes}/${limpiar(`${servicio?.name} - ${quien}`)}.${extension}`
 }
 
+export type DatosDelRespaldo = Awaited<ReturnType<typeof datosDelRespaldo>>
+
 /**
- * Los archivos de un respaldo, uno por uno. El que se descarga va sin las
- * contraseñas de los usuarios (ni cifradas): el archivo puede acabar en un
+ * Todo lo que lleva un respaldo, menos las imágenes. El que se descarga va sin
+ * las contraseñas de los usuarios (ni cifradas): el archivo puede acabar en un
  * correo o en una nube. Lo restaura prisma/import-data.ts.
  */
-export async function* archivosDelRespaldo({
-  conContrasenas = false,
-} = {}): AsyncGenerator<Archivo> {
+export async function datosDelRespaldo({ conContrasenas = false } = {}) {
   const enOrden = { orderBy: { id: "asc" } } as const
+  // Antes de leer: un cambio posterior a esta hora puede no ir adentro.
+  const exportedAt = new Date()
   // Todo del mismo instante: lo que alguien guarde mientras se lee no puede
   // dejar, por ejemplo, un pago sin su familia.
   const [
@@ -72,6 +72,7 @@ export async function* archivosDelRespaldo({
     payments,
     statements,
     settings,
+    backups,
     fotos,
   ] = await prisma.$transaction(
     [
@@ -87,10 +88,8 @@ export async function* archivosDelRespaldo({
       prisma.charge.findMany(enOrden),
       prisma.payment.findMany(enOrden),
       prisma.statement.findMany(enOrden),
-      prisma.appSetting.findMany({
-        where: { key: { not: CLAVE_ULTIMO_RESPALDO } },
-        orderBy: { key: "asc" },
-      }),
+      prisma.appSetting.findMany({ orderBy: { key: "asc" } }),
+      prisma.backup.findMany(enOrden),
       prisma.photo.findMany({ ...enOrden, omit: { data: true } }),
     ],
     { isolationLevel: "RepeatableRead" }
@@ -99,8 +98,8 @@ export async function* archivosDelRespaldo({
     ...foto,
     archivo: rutaDeFoto(foto, { periods, services, families }),
   }))
-  const datos = {
-    exportedAt: new Date(),
+  return {
+    exportedAt,
     families,
     services,
     users,
@@ -111,9 +110,15 @@ export async function* archivosDelRespaldo({
     payments,
     statements,
     settings,
+    backups,
     photos,
   }
+}
 
+/** Los archivos de un respaldo, uno por uno. */
+export async function* archivosDelRespaldo(
+  datos: DatosDelRespaldo
+): AsyncGenerator<Archivo> {
   yield { nombre: "LEEME.txt", datos: Buffer.from(LEEME) }
   yield {
     nombre: "gastos.xlsx",
@@ -126,7 +131,7 @@ export async function* archivosDelRespaldo({
   }
 
   // Las imágenes se leen de una en una: juntas pesan más que todo lo demás.
-  for (const { id, archivo } of photos) {
+  for (const { id, archivo } of datos.photos) {
     const foto = await prisma.photo.findUnique({
       where: { id },
       select: { data: true },
@@ -139,19 +144,38 @@ export async function* archivosDelRespaldo({
 /** "gastos-2026-12-22" */
 export const nombreConFecha = (nombre: string) => `${nombre}-${hoyEnLima()}`
 
-export async function anotarRespaldo(fecha: Date) {
-  const value = fecha.toISOString()
-  await prisma.appSetting.upsert({
-    where: { key: CLAVE_ULTIMO_RESPALDO },
-    update: { value },
-    create: { key: CLAVE_ULTIMO_RESPALDO, value },
+const hora = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: ZONA_HORARIA,
+})
+
+/**
+ * "respaldo-gastos-2026-12-22-21h05.zip". Con la hora, dos del mismo día no se
+ * confunden y cada archivo se reconoce en el registro.
+ */
+export const nombreDelRespaldo = ({ exportedAt }: DatosDelRespaldo) =>
+  `respaldo-gastos-${diaEnLima(exportedAt)}-${hora.format(exportedAt).replace(":", "h")}.zip`
+
+/** Anota un respaldo que ya se envió entero. */
+export async function anotarRespaldo(datos: DatosDelRespaldo, size: number) {
+  await prisma.backup.create({
+    data: {
+      fileName: nombreDelRespaldo(datos),
+      size,
+      periods: datos.periods.length,
+      payments: datos.payments.length,
+      photos: datos.photos.length,
+      createdAt: datos.exportedAt,
+    },
   })
 }
 
-/** Cuándo se descargó el último respaldo completo; null si nunca. */
+/** Cuándo se descargó el último respaldo; null si nunca. */
 export async function ultimoRespaldo(): Promise<Date | null> {
-  const ajuste = await prisma.appSetting.findUnique({
-    where: { key: CLAVE_ULTIMO_RESPALDO },
+  const ultimo = await prisma.backup.findFirst({
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
   })
-  return ajuste ? new Date(ajuste.value) : null
+  return ultimo?.createdAt ?? null
 }
