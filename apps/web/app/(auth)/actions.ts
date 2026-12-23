@@ -4,10 +4,12 @@ import { AuthError } from "next-auth"
 
 import { signIn, signOut } from "@/auth"
 
+type LoginState = { error?: string } | undefined
+
 export async function login(
-  _prevState: string | undefined,
+  _prev: LoginState,
   formData: FormData
-): Promise<string | undefined> {
+): Promise<LoginState> {
   try {
     await signIn("credentials", {
       email: formData.get("email"),
@@ -16,7 +18,7 @@ export async function login(
     })
   } catch (error) {
     if (error instanceof AuthError) {
-      return "Correo o contraseña incorrectos"
+      return { error: "Correo o contraseña incorrectos" }
     }
     throw error
   }

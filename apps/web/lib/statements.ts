@@ -1,4 +1,4 @@
-import { ChargeStatus, PeriodStatus } from "@/lib/generated/prisma/enums"
+import { ChargeStatus } from "@/lib/generated/prisma/enums"
 import { nextPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
 import { roundToStep } from "@/lib/prorrateo"
@@ -72,8 +72,9 @@ export async function recomputeStatement(periodId: number, familyId: number) {
 /**
  * La deuda anterior de un mes es el saldo del mes previo. Cuando ese saldo
  * cambia (un pago que llegó después de abrir el mes siguiente), el siguiente se
- * pone al día solo, pero únicamente si está abierto y su deuda seguía igual al
- * saldo viejo: un período cerrado o una deuda editada a mano no se tocan.
+ * pone al día solo, y así hasta el último. También los cerrados: cerrar fija
+ * sus lecturas y cargos, y si la deuda se detuviera ahí el pago se perdería.
+ * Solo se respeta la que se escribió a mano, que ya no era el saldo viejo.
  */
 async function syncNextCarriedDebt(
   periodId: number,
@@ -87,7 +88,7 @@ async function syncNextCarriedDebt(
   })
   if (!period) return
   const next = await nextPeriodOf(period.year, period.month)
-  if (!next || next.status !== PeriodStatus.OPEN) return
+  if (!next) return
 
   const nextStatement = await prisma.statement.findUnique({
     where: { periodId_familyId: { periodId: next.id, familyId } },

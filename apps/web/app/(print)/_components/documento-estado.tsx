@@ -65,9 +65,11 @@ export function DocumentoEstado({
     carriedDebt,
     chargesTotal,
     paymentsTotal,
+    pagadoDespues,
     balance,
     status,
     deuda,
+    sigueEn,
   } = estado
   const comoPagar = balance > 0 ? datosParaPagar(estado) : null
 
@@ -218,12 +220,27 @@ export function DocumentoEstado({
           <span className="text-muted-foreground">Pagos recibidos</span>
           <span className="tabular-nums">− {soles.format(paymentsTotal)}</span>
         </div>
+        {pagadoDespues > 0 ? (
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">Pagado después</span>
+            <span className="tabular-nums">
+              − {soles.format(pagadoDespues)}
+            </span>
+          </div>
+        ) : null}
         <div className="mt-2 flex items-baseline justify-between border-t pt-3">
           <span className="font-semibold">Saldo a pagar</span>
           <span className="text-2xl font-semibold tracking-[-0.03em] tabular-nums">
             {soles.format(balance)}
           </span>
         </div>
+        {sigueEn && balance !== 0 ? (
+          <p className="text-sm text-pretty">
+            {balance > 0
+              ? `También está en su estado de cuenta de ${sigueEn}: se paga una sola vez.`
+              : `Ya pasó a su estado de cuenta de ${sigueEn}.`}
+          </p>
+        ) : null}
         {deuda ? (
           <div className="mt-1 flex flex-col gap-1.5 border-t pt-3 text-sm">
             <h3 className="font-medium">De qué meses es este saldo</h3>

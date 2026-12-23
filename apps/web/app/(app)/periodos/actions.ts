@@ -7,6 +7,7 @@ import { z } from "zod"
 import { requireAdmin } from "@/lib/auth-guards"
 import { motivoDeCierre } from "@/lib/candado"
 import { constanciasDePago } from "@/lib/constancias"
+import { deudaTrasCambiar } from "@/lib/deudas"
 import { fechaDeCalendario, hoyEnLima } from "@/lib/fechas"
 import { flash } from "@/lib/flash"
 import {
@@ -20,6 +21,8 @@ import { lecturasPrevias, medidorPrevio } from "@/lib/lecturas"
 import { nextPeriodOf, previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
 import { computeShares, restoKwh, splitEqually } from "@/lib/prorrateo"
+import { registrarPago } from "@/lib/registrar-pago"
+import { primerIntentoDe } from "@/lib/reintento"
 import {
   carryBalances,
   recomputeAllStatements,
@@ -28,7 +31,14 @@ import {
 
 export type FormState = { error?: string } | undefined
 export type ElectricityState = { error?: string; ok?: boolean } | undefined
-export type PaymentState = { error?: string; ok?: boolean } | undefined
+export type PaymentState =
+  | {
+      error?: string
+      ok?: boolean
+      /** El pago que ya estaba: enviarlo otra vez confirma que es otro. */
+      repetido?: string
+    }
+  | undefined
 export type OtherChargesState = { error?: string; ok?: boolean } | undefined
 
 const schema = z.object({
@@ -83,48 +93,55 @@ export async function createPeriod(
   const exists = await prisma.period.findUnique({
     where: { year_month: { year, month } },
   })
-  if (exists) return { error: "Ya existe ese período" }
+  // Si el primer intento sí llegó y solo se perdió la respuesta, ese es el mes:
+  // se termina de preparar en vez de decir que ya existe.
+  const desde = primerIntentoDe(formData)
+  const yaCreado = exists && desde && exists.createdAt >= desde ? exists : null
+  if (exists && !yaCreado) return { error: "Ya existe ese período" }
 
   const previous = await previousPeriodOf(year, month)
+  const recurring = previous
+    ? await prisma.charge.findMany({
+        where: {
+          periodId: previous.id,
+          family: { active: true },
+          service: { active: true, type: { not: ServiceType.METERED } },
+        },
+        select: {
+          familyId: true,
+          serviceId: true,
+          amount: true,
+          service: { select: { name: true } },
+        },
+      })
+    : []
+  const copiedServices = [
+    ...new Set(recurring.map((c) => c.service.name)),
+  ].sort((a, b) => a.localeCompare(b))
 
   // El período y sus cargos copiados se crean juntos: o todo o nada.
-  const { period, copiedServices } = await prisma.$transaction(async (tx) => {
-    const period = await tx.period.create({
-      data: { year, month, days, status, dueDate, label },
-    })
-    if (!previous) return { period, copiedServices: [] as string[] }
-
-    const recurring = await tx.charge.findMany({
-      where: {
-        periodId: previous.id,
-        family: { active: true },
-        service: { active: true, type: { not: ServiceType.METERED } },
-      },
-      select: {
-        familyId: true,
-        serviceId: true,
-        amount: true,
-        service: { select: { name: true } },
-      },
-    })
-    if (recurring.length > 0) {
-      await tx.charge.createMany({
-        data: recurring.map((c) => ({
-          periodId: period.id,
-          familyId: c.familyId,
-          serviceId: c.serviceId,
-          amount: c.amount,
-          status: ChargeStatus.PENDING,
-        })),
+  const period = yaCreado
+    ? await prisma.period.update({
+        where: { id: yaCreado.id },
+        data: { days, status, dueDate },
       })
-    }
-    return {
-      period,
-      copiedServices: [...new Set(recurring.map((c) => c.service.name))].sort(
-        (a, b) => a.localeCompare(b)
-      ),
-    }
-  })
+    : await prisma.$transaction(async (tx) => {
+        const period = await tx.period.create({
+          data: { year, month, days, status, dueDate, label },
+        })
+        if (recurring.length > 0) {
+          await tx.charge.createMany({
+            data: recurring.map((c) => ({
+              periodId: period.id,
+              familyId: c.familyId,
+              serviceId: c.serviceId,
+              amount: c.amount,
+              status: ChargeStatus.PENDING,
+            })),
+          })
+        }
+        return period
+      })
 
   let description: string | undefined
   if (previous) {
@@ -622,30 +639,56 @@ function leerPago(formData: FormData) {
 
 export async function addPayment(
   periodId: number,
-  _prev: PaymentState,
+  prev: PaymentState,
   formData: FormData
 ): Promise<PaymentState> {
   await requireAdmin()
-  const { pago, error } = leerPago(formData)
-  if (!pago) return { error }
+  const { pago: datos, error } = leerPago(formData)
+  if (!datos) return { error }
 
-  const payment = await prisma.payment.create({
-    data: { periodId, ...pago },
-    include: { family: { select: { name: true } } },
+  const { pago, aviso, repetido } = await registrarPago(periodId, datos, {
+    desde: primerIntentoDe(formData),
+    confirmado: prev?.repetido,
   })
-  await recomputeStatement(periodId, pago.familyId)
+  if (pago) {
+    // También el que ya estaba: pudo cortarse antes de poner al día su saldo.
+    await recomputeStatement(periodId, pago.familyId)
+    revalidatePath(`/periodos/${periodId}`)
+    revalidatePath("/pagos")
+  }
+  if (!pago || aviso) return { error: aviso, repetido }
 
-  const constancia = (await constanciasDePago([payment])).get(payment.id)
+  const { debe, corte } = await deudaTrasCambiar(periodId, pago.familyId)
+  if (corte) {
+    await avisarDelCorte("El pago se registró", corte.mes)
+    return { ok: true }
+  }
+  const constancia = (await constanciasDePago([pago])).get(pago.id)
   await flash(
     "success",
     "Pago registrado",
-    `${soles.format(pago.amount)} de ${payment.family.name}`,
+    `${soles.format(datos.amount)} de ${pago.family.name}. ${comoQueda(debe)}`,
     constancia ? { label: "Enviar constancia", href: constancia } : undefined
   )
-
-  revalidatePath(`/periodos/${periodId}`)
-  revalidatePath("/pagos")
   return { ok: true }
+}
+
+/** Lo que debe la familia ahora, para que se note que su pago contó. */
+function comoQueda(debe: number) {
+  if (debe > 0) return `Ahora debe ${soles.format(debe)}.`
+  return debe < 0 ? `Tiene ${soles.format(-debe)} a favor.` : "Está al día."
+}
+
+/**
+ * Un pago de un mes anterior baja la deuda de los siguientes, salvo que alguno
+ * la tenga escrita a mano: hay que decirlo, o parecería que ya se descontó.
+ */
+function avisarDelCorte(hecho: string, mes: string) {
+  return flash(
+    "error",
+    `${hecho}, pero la deuda de hoy no cambió`,
+    `La deuda anterior de ${mes} se escribió a mano. Revísala en ese mes, en Otros cargos.`
+  )
 }
 
 /** Corrige un pago sin borrarlo: monto, fecha, método, nota o familia. */
@@ -667,16 +710,22 @@ export async function updatePayment(
   await prisma.payment.update({ where: { id: paymentId }, data: pago })
   // Si el pago cambió de familia, cambian las dos cuentas.
   const afectadas = new Set([before.familyId, pago.familyId])
+  let corte: { mes: string } | null = null
   for (const familyId of afectadas) {
     await recomputeStatement(before.periodId, familyId)
+    corte ??= (await deudaTrasCambiar(before.periodId, familyId)).corte
   }
-  await flash(
-    "success",
-    "Pago actualizado",
-    afectadas.size > 1
-      ? "Los saldos de las dos familias se recalcularon."
-      : "El saldo de la familia se recalculó."
-  )
+  if (corte) {
+    await avisarDelCorte("El pago se actualizó", corte.mes)
+  } else {
+    await flash(
+      "success",
+      "Pago actualizado",
+      afectadas.size > 1
+        ? "Los saldos de las dos familias se recalcularon."
+        : "El saldo de la familia se recalculó."
+    )
+  }
 
   revalidatePath(`/periodos/${before.periodId}`)
   revalidatePath("/pagos")
@@ -693,11 +742,16 @@ export async function deletePayment(formData: FormData) {
 
   await prisma.payment.delete({ where: { id } })
   await recomputeStatement(payment.periodId, payment.familyId)
-  await flash(
-    "success",
-    "Pago eliminado",
-    "El saldo de la familia se recalculó."
-  )
+  const { corte } = await deudaTrasCambiar(payment.periodId, payment.familyId)
+  if (corte) {
+    await avisarDelCorte("El pago se eliminó", corte.mes)
+  } else {
+    await flash(
+      "success",
+      "Pago eliminado",
+      "El saldo de la familia se recalculó."
+    )
+  }
 
   revalidatePath(`/periodos/${payment.periodId}`)
   revalidatePath("/pagos")

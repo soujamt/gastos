@@ -10,9 +10,14 @@
  */
 export const ROUNDING_STEP = 1
 
-/** Redondea a la unidad de cobro (soles enteros por defecto). */
+/**
+ * Redondea un monto en céntimos a la unidad de cobro (soles enteros por
+ * defecto). Primero lo deja en céntimos exactos: tras una resta, 62.50 puede
+ * llegar como 62.4999999 y se iría al sol de abajo.
+ */
 export function roundToStep(n: number, step: number = ROUNDING_STEP) {
-  return Number((Math.round(n / step) * step).toFixed(2))
+  const exacto = Number(n.toFixed(2))
+  return Number((Math.round(exacto / step) * step).toFixed(2))
 }
 
 export type ShareInput = {

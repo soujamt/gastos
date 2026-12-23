@@ -2,10 +2,11 @@ import { cache } from "react"
 
 import { leerComoPagar } from "@/lib/como-pagar"
 import { consumoReciente } from "@/lib/consumo"
-import { deudasPorMes, vieneDeAntes } from "@/lib/deudas"
+import { leerCuentas, saldoDeHoy, vieneDeAntes } from "@/lib/deudas"
 import { CAMPOS_DE_FOTO, lugarDeSuMedicion } from "@/lib/fotos"
 import { ChargeStatus } from "@/lib/generated/prisma/enums"
 import { prisma } from "@/lib/prisma"
+import { statusFor } from "@/lib/statements"
 
 /**
  * Todo lo que muestra el estado de cuenta de una familia en un mes. Lo usan la
@@ -14,7 +15,7 @@ import { prisma } from "@/lib/prisma"
  */
 export const cargarEstadoDeCuenta = cache(
   async (periodId: number, familyId: number) => {
-    const [period, family, statement, charges, payments] = await Promise.all([
+    const [period, family, charges, payments] = await Promise.all([
       prisma.period.findUnique({
         where: { id: periodId },
         select: {
@@ -29,10 +30,6 @@ export const cargarEstadoDeCuenta = cache(
       prisma.family.findUnique({
         where: { id: familyId },
         select: { id: true, name: true, hasSubmeter: true },
-      }),
-      prisma.statement.findUnique({
-        where: { periodId_familyId: { periodId, familyId } },
-        select: { carriedDebt: true, balance: true, status: true },
       }),
       prisma.charge.findMany({
         where: { periodId, familyId },
@@ -62,13 +59,19 @@ export const cargarEstadoDeCuenta = cache(
     if (!period || !family) return null
 
     const medido = charges.find((c) => c.kwh !== null)
-    const [deudas, medicion, meses, comoPagar] = await Promise.all([
-      deudasPorMes([familyId], period),
+    const [cuentas, medicion, meses, comoPagar] = await Promise.all([
+      leerCuentas([familyId]),
       medicionDe(periodId, family),
       medido ? consumoReciente(familyId, medido.serviceId, period) : null,
       leerComoPagar(),
     ])
-    const deuda = deudas.get(familyId)
+    // El saldo es lo que falta pagar hoy: lo que se pagó en los meses siguientes
+    // también lo cubre, y quien abre un mes anterior no debe leer que aún debe.
+    const cuenta = cuentas.get(familyId) ?? []
+    const hoy = saldoDeHoy(cuenta, periodId)
+    const balance = hoy?.saldo ?? 0
+    const pagadoDespues = hoy?.pagadoDespues ?? 0
+    const paymentsTotal = payments.reduce((sum, p) => sum + Number(p.amount), 0)
 
     return {
       period,
@@ -79,14 +82,22 @@ export const cargarEstadoDeCuenta = cache(
         medido && meses ? { meses, unidad: medido.service.unit ?? "" } : null,
       comoPagar,
       payments,
-      carriedDebt: Number(statement?.carriedDebt ?? 0),
+      carriedDebt:
+        cuenta.find((m) => m.periodId === periodId)?.deudaAnterior ?? 0,
       chargesTotal: charges.reduce((sum, c) => sum + Number(c.amount), 0),
-      paymentsTotal: payments.reduce((sum, p) => sum + Number(p.amount), 0),
-      balance: Number(statement?.balance ?? 0),
-      status: statement?.status ?? ChargeStatus.PENDING,
+      paymentsTotal,
+      pagadoDespues,
+      balance,
+      status: hoy
+        ? statusFor(balance, paymentsTotal + pagadoDespues)
+        : ChargeStatus.PENDING,
       // De qué meses es el saldo, solo si trae algo de meses anteriores: si
       // todo es de este mes, el documento ya lo dice.
-      deuda: deuda && vieneDeAntes(deuda, period.id) ? deuda : null,
+      deuda: hoy && vieneDeAntes(hoy.deuda, period.id) ? hoy.deuda : null,
+      esElUltimoMes: !hoy?.ultimoMes,
+      // El mes que también cobra este saldo, para que no se pague dos veces. Si
+      // su deuda se escribió a mano, puede que no lo traiga y no se dice.
+      sigueEn: hoy && !hoy.corte ? hoy.ultimoMes : null,
     }
   }
 )

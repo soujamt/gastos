@@ -1,4 +1,5 @@
 import { adelantoDe } from "@/lib/adelanto"
+import { leerCuentas, vistosDesdeHoy } from "@/lib/deudas"
 import { type Columna, libroDeExcel } from "@/lib/excel"
 import { chargeStatusLabels, paymentMethodLabels } from "@/lib/labels"
 import { prisma } from "@/lib/prisma"
@@ -28,7 +29,7 @@ const numero = (monto: unknown) => (monto === null ? null : Number(monto))
 
 /** Todo lo registrado, en un Excel: por mes y familia, recibos, lecturas y pagos. */
 export async function libroDeGastos(): Promise<Buffer> {
-  const [periodos, servicios] = await Promise.all([
+  const [periodos, servicios, cuentas] = await Promise.all([
     prisma.period.findMany({
       orderBy: [...EN_ORDEN],
       include: {
@@ -40,6 +41,7 @@ export async function libroDeGastos(): Promise<Buffer> {
       },
     }),
     prisma.service.findMany({ orderBy: { id: "asc" } }),
+    leerCuentas(),
   ])
   const porFamilia = <T extends { family: { order: number; name: string } }>(
     filas: T[]
@@ -61,11 +63,14 @@ export async function libroDeGastos(): Promise<Buffer> {
         soles("Cargos del mes", 17),
         soles("Deuda anterior", 17),
         soles("Pagado"),
+        // Lo que cubrieron los pagos de los meses siguientes: con esto, el
+        // saldo es lo que falta hoy y no cómo cerró el mes.
+        soles("Pagado después", 17),
         soles("Saldo"),
         { titulo: "Estado", formato: "texto", ancho: 12 },
       ],
       filas: periodos.flatMap((p) =>
-        porFamilia(p.statements).map((s) => {
+        porFamilia(vistosDesdeHoy(p.statements, cuentas)).map((s) => {
           const cargos = p.charges.filter((c) => c.familyId === s.familyId)
           return [
             primerDia(p),
@@ -79,7 +84,8 @@ export async function libroDeGastos(): Promise<Buffer> {
             Number(s.chargesTotal),
             Number(s.carriedDebt),
             Number(s.paymentsTotal),
-            Number(s.balance),
+            s.pagadoDespues || null,
+            s.balance,
             chargeStatusLabels[s.status],
           ]
         })
