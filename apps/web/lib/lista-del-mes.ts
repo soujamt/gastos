@@ -1,10 +1,11 @@
 import { deudasQueNoCuadran } from "@/lib/deudas"
 import { type Envio, envioDe } from "@/lib/envios"
-import { diasHasta, mesEnLima } from "@/lib/fechas"
+import { diasHasta, mesEnLima, ZONA_HORARIA } from "@/lib/fechas"
 import { lugarDeFamilia } from "@/lib/fotos"
 import { PeriodStatus, ServiceType } from "@/lib/generated/prisma/enums"
 import { previousPeriodOf } from "@/lib/periods"
 import { prisma } from "@/lib/prisma"
+import { ultimoRespaldo } from "@/lib/respaldo"
 
 const soles = new Intl.NumberFormat("es-PE", {
   style: "currency",
@@ -15,6 +16,13 @@ const diaYMes = new Intl.DateTimeFormat("es-PE", {
   day: "numeric",
   month: "short",
   timeZone: "UTC",
+})
+
+// Un respaldo es un instante, no un día del calendario.
+const diaDeLima = new Intl.DateTimeFormat("es-PE", {
+  day: "numeric",
+  month: "short",
+  timeZone: ZONA_HORARIA,
 })
 
 export type Paso = {
@@ -67,9 +75,10 @@ export async function pasosDelMes(
     fotos,
     recibo,
     lecturas,
-    cargos,
+    todosLosCargos,
     abiertos,
     previo,
+    respaldo,
   ] = await Promise.all([
     prisma.service.findMany({
       where: { active: true },
@@ -95,8 +104,12 @@ export async function pasosDelMes(
       select: { familyId: true },
     }),
     prisma.charge.findMany({
-      where: { periodId, service: { type: { not: ServiceType.METERED } } },
-      select: { createdAt: true, updatedAt: true },
+      where: { periodId },
+      select: {
+        createdAt: true,
+        updatedAt: true,
+        service: { select: { type: true } },
+      },
     }),
     prisma.period.findMany({
       where: { status: PeriodStatus.OPEN, id: { not: periodId } },
@@ -104,6 +117,7 @@ export async function pasosDelMes(
       select: { id: true, label: true },
     }),
     mesPrevio(periodo),
+    ultimoRespaldo(),
   ])
 
   // Fotos, recibo y lecturas del servicio medido.
@@ -142,6 +156,9 @@ export async function pasosDelMes(
 
   // Agua, internet y la deuda con la que empieza el mes.
   const otros = servicios.filter((s) => s.type !== ServiceType.METERED)
+  const cargos = todosLosCargos.filter(
+    (c) => c.service.type !== ServiceType.METERED
+  )
   const descuadres = previo
     ? deudasQueNoCuadran(familias, cuentas, previo.cuentas)
     : []
@@ -175,6 +192,13 @@ export async function pasosDelMes(
   const deben = cuentas.filter((c) => Number(c.balance) > 0)
   const deuda = deben.reduce((suma, c) => suma + Number(c.balance), 0)
 
+  // El respaldo sirve si trae los montos de este mes tal como están.
+  const ultimoCambio = Math.max(
+    periodo.createdAt.getTime(),
+    ...todosLosCargos.map((c) => c.updatedAt.getTime())
+  )
+  const respaldado = respaldo !== null && respaldo.getTime() > ultimoCambio
+
   return [
     // Un mes anterior sin cerrar todavía puede cambiar la deuda de este.
     ...abiertos.map((p) => ({
@@ -194,6 +218,17 @@ export async function pasosDelMes(
           : cambiaron.length > 0
             ? `Vuelve a enviarlo a ${quienes(cambiaron)}: sus cargos cambiaron`
             : null,
+    },
+    {
+      titulo: "Descargar un respaldo",
+      href: "/respaldo",
+      falta: respaldado
+        ? null
+        : !montosListos
+          ? esperar
+          : respaldo
+            ? `El último es del ${diaDeLima.format(respaldo)}`
+            : "Todavía no hay ninguno",
     },
     // Va antes de cobrar: el recibo vence y las familias pagan a su ritmo.
     ...(recibo

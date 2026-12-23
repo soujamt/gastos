@@ -12,6 +12,7 @@ import {
   IconoLecturas,
   IconoPagos,
   IconoReportes,
+  IconoRespaldo,
   IconoServicios,
   IconoUsuarios,
 } from "@workspace/ui/components/iconos"
@@ -64,6 +65,12 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
         href: "/usuarios",
         label: "Usuarios",
         icon: IconoUsuarios,
+        adminOnly: true,
+      },
+      {
+        href: "/respaldo",
+        label: "Respaldo",
+        icon: IconoRespaldo,
         adminOnly: true,
       },
       // De todos: el modo de color es de cada persona; el color del

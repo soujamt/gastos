@@ -222,7 +222,8 @@ export default async function DashboardPage() {
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] shadow-[inset_0_0_0_1px_oklch(1_0_0/0.08),inset_0_1px_0_oklch(1_0_0/0.24)]"
           />
-          <div className="relative">
+          {/* La lista del mes puede ser más alta: los totales bajan con ella. */}
+          <div className="relative flex h-full flex-col">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold tracking-[0.1em] text-white/65 uppercase">
@@ -238,7 +239,8 @@ export default async function DashboardPage() {
               </div>
             </div>
 
-            <div className="mt-8 grid grid-cols-2 gap-6 border-t border-white/15 pt-5 sm:grid-cols-3">
+            <div className="min-h-8 flex-1" />
+            <div className="grid grid-cols-2 gap-6 border-t border-white/15 pt-5 sm:grid-cols-3">
               <div>
                 <p className="text-xs text-white/60">Total facturado</p>
                 <p className="mt-1 font-semibold tabular-nums">

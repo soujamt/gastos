@@ -24,7 +24,9 @@ import { ChevronRight } from "reicon-react/icons/ChevronRight"
 import { ChevronUp } from "reicon-react/icons/ChevronUp"
 import { Clock } from "reicon-react/icons/Clock"
 import { Copy } from "reicon-react/icons/Copy"
+import { Database } from "reicon-react/icons/Database"
 import { DollarCircle } from "reicon-react/icons/DollarCircle"
+import { Download } from "reicon-react/icons/Download"
 import { Envelope } from "reicon-react/icons/Envelope"
 import { Eye } from "reicon-react/icons/Eye"
 import { EyeSlash } from "reicon-react/icons/EyeSlash"
@@ -93,6 +95,7 @@ export const IconoPagos = relleno(Wallet2, "Pagos")
 export const IconoReportes = relleno(Chart2, "Reportes")
 export const IconoUsuarios = relleno(ShieldUser, "Usuarios")
 export const IconoApariencia = relleno(Palette, "Apariencia")
+export const IconoRespaldo = relleno(Database, "Respaldo")
 
 // Acciones
 export const IconoAgregar = relleno(Plus, "Agregar")
@@ -109,6 +112,7 @@ export const IconoExpandir = relleno(ChevronExpandY, "Expandir")
 export const IconoCopiar = relleno(Copy, "Copiar")
 export const IconoFoto = relleno(Imagen, "Foto")
 export const IconoSubirFoto = relleno(ImageUp, "SubirFoto")
+export const IconoDescargar = relleno(Download, "Descargar")
 /**
  * Más opciones: tres puntos. El relleno de la librería los mete en un cuadro
  * oscuro, así que se rellenan los de línea.

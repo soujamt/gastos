@@ -1,109 +1,122 @@
 import "dotenv/config"
 
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { prisma } from "../lib/prisma"
 
 /**
- * Carga el JSON generado por export-data.ts en la base destino, conservando
- * ids y relaciones. Se ejecuta con el motor de DESTINO en DATABASE_URL.
+ * Restaura un respaldo: el que se descarga desde la app, ya descomprimido, o el
+ * que saca export-data.ts. Conserva ids y relaciones.
  *
- * Es idempotente: vacía las tablas antes de insertar, así se puede repetir sin
- * duplicar. Al final reajusta las secuencias de Postgres para que los próximos
- * autoincrementos no choquen con los ids importados.
+ * Borra lo que haya en la base y pone lo del respaldo; si ya tiene datos, pide
+ * confirmarlo con REEMPLAZAR=si. Es todo o nada: si algo falla, queda como
+ * estaba.
  */
-type Row = Record<string, unknown>
+type Fila = Record<string, unknown>
 
-function revive(rows: Row[], dateFields: string[], numberFields: string[]) {
-  return rows.map((row) => {
-    const out: Row = { ...row }
-    for (const f of dateFields) {
-      if (out[f] != null) out[f] = new Date(String(out[f]))
-    }
-    for (const f of numberFields) {
-      if (out[f] != null) out[f] = Number(out[f])
-    }
-    return out
-  })
-}
-
-const STAMPS = ["createdAt", "updatedAt"]
+/** No es el cifrado de ninguna clave: nadie entra hasta ponerle una nueva. */
+const SIN_CLAVE = "sin-clave"
 
 async function main() {
   const here = dirname(fileURLToPath(import.meta.url))
-  const file = process.env.IMPORT_FILE ?? join(here, "data", "db-export.json")
-  const data = JSON.parse(readFileSync(file, "utf8"))
+  const file =
+    process.env.IMPORT_FILE ?? join(here, "data", "respaldo", "datos.json")
+  const data = JSON.parse(readFileSync(file, "utf8")) as Record<
+    string,
+    Fila[] | undefined
+  >
+  if (!data.families || !data.periods) {
+    throw new Error(`${file} no es un respaldo de GastosFam`)
+  }
 
-  // Orden inverso a las dependencias para poder borrar sin romper claves.
-  await prisma.statement.deleteMany({})
-  await prisma.payment.deleteMany({})
-  await prisma.charge.deleteMany({})
-  await prisma.reading.deleteMany({})
-  await prisma.bill.deleteMany({})
-  await prisma.period.deleteMany({})
-  await prisma.user.deleteMany({})
-  await prisma.service.deleteMany({})
-  await prisma.family.deleteMany({})
+  const [meses, pagos] = await Promise.all([
+    prisma.period.count(),
+    prisma.payment.count(),
+  ])
+  if (meses > 0 && process.env.REEMPLAZAR !== "si") {
+    const { host, pathname } = new URL(process.env.DATABASE_URL ?? "")
+    console.error(
+      `La base ${pathname.slice(1)} de ${host} ya tiene ${meses} meses y ${pagos} pagos, y restaurar los borra.\n` +
+        "Si eso es lo que quieres, repite el comando con REEMPLAZAR=si delante."
+    )
+    await prisma.$disconnect()
+    process.exit(1)
+  }
 
-  await prisma.family.createMany({ data: revive(data.families, STAMPS, []) as never })
-  await prisma.service.createMany({ data: revive(data.services, STAMPS, []) as never })
-  await prisma.user.createMany({ data: revive(data.users, STAMPS, []) as never })
-  await prisma.period.createMany({ data: revive(data.periods, STAMPS, []) as never })
-  await prisma.bill.createMany({
-    data: revive(data.bills, [...STAMPS, "issueDate", "readingDate"], ["totalAmount"]) as never,
-  })
-  await prisma.reading.createMany({
-    data: revive(data.readings, [...STAMPS, "readingDate"], []) as never,
-  })
-  await prisma.charge.createMany({
-    data: revive(data.charges, STAMPS, ["percentage", "amount"]) as never,
-  })
-  await prisma.payment.createMany({
-    data: revive(data.payments, [...STAMPS, "paidAt"], ["amount"]) as never,
-  })
-  await prisma.statement.createMany({
-    data: revive(data.statements, STAMPS, [
-      "carriedDebt",
-      "chargesTotal",
-      "paymentsTotal",
-      "balance",
-    ]) as never,
-  })
+  // Las fotos van en archivos aparte, junto al JSON.
+  const fotos: Fila[] = []
+  for (const { archivo, ...foto } of data.photos ?? []) {
+    const ruta = join(dirname(file), String(archivo))
+    if (existsSync(ruta)) fotos.push({ ...foto, data: readFileSync(ruta) })
+    else console.warn(`Falta ${archivo}: esa foto no se restaura`)
+  }
+  const usuarios = (data.users ?? []).map((usuario) => ({
+    passwordHash: SIN_CLAVE,
+    ...usuario,
+  }))
 
-  // Las secuencias quedan en 1 tras insertar ids explícitos: se reajustan al
-  // máximo id de cada tabla para que los próximos inserts no fallen.
-  const tables = [
-    "Family",
-    "Service",
-    "User",
-    "Period",
-    "Bill",
-    "Reading",
-    "Charge",
-    "Payment",
-    "Statement",
-  ]
-  for (const t of tables) {
-    await prisma.$executeRawUnsafe(
-      `SELECT setval(pg_get_serial_sequence('"${t}"', 'id'), COALESCE((SELECT MAX(id) FROM "${t}"), 1))`
+  await prisma.$transaction(
+    async (tx) => {
+      // Orden inverso a las dependencias para poder borrar sin romper claves.
+      await tx.photo.deleteMany()
+      await tx.statement.deleteMany()
+      await tx.payment.deleteMany()
+      await tx.charge.deleteMany()
+      await tx.reading.deleteMany()
+      await tx.bill.deleteMany()
+      await tx.period.deleteMany()
+      await tx.user.deleteMany()
+      await tx.service.deleteMany()
+      await tx.family.deleteMany()
+      await tx.appSetting.deleteMany()
+
+      // Las fechas y los montos van como texto: Prisma los convierte.
+      await tx.family.createMany({ data: data.families as never })
+      await tx.service.createMany({ data: (data.services ?? []) as never })
+      await tx.user.createMany({ data: usuarios as never })
+      await tx.period.createMany({ data: data.periods as never })
+      await tx.bill.createMany({ data: (data.bills ?? []) as never })
+      await tx.reading.createMany({ data: (data.readings ?? []) as never })
+      await tx.charge.createMany({ data: (data.charges ?? []) as never })
+      await tx.payment.createMany({ data: (data.payments ?? []) as never })
+      await tx.statement.createMany({ data: (data.statements ?? []) as never })
+      await tx.appSetting.createMany({ data: (data.settings ?? []) as never })
+      for (const foto of fotos) await tx.photo.create({ data: foto as never })
+
+      // Las secuencias quedan en 1 tras insertar ids explícitos: se reajustan
+      // al máximo id de cada tabla para que los próximos inserts no fallen.
+      for (const tabla of [
+        "Family",
+        "Service",
+        "User",
+        "Period",
+        "Bill",
+        "Reading",
+        "Charge",
+        "Payment",
+        "Statement",
+        "Photo",
+      ]) {
+        await tx.$executeRawUnsafe(
+          `SELECT setval(pg_get_serial_sequence('"${tabla}"', 'id'), GREATEST((SELECT MAX(id) FROM "${tabla}"), 1))`
+        )
+      }
+    },
+    { timeout: 300_000, maxWait: 10_000 }
+  )
+
+  console.log("Restaurado:")
+  for (const [nombre, filas] of Object.entries({ ...data, photos: fotos })) {
+    if (Array.isArray(filas)) console.log(`  ${nombre}: ${filas.length}`)
+  }
+  if (usuarios.some((u) => u.passwordHash === SIN_CLAVE)) {
+    console.log(
+      "El respaldo no trae contraseñas. Pon la tuya con: npm run db:seed\n" +
+        "Las de las demás personas se cambian después, en Usuarios."
     )
   }
-
-  const counts = {
-    families: await prisma.family.count(),
-    services: await prisma.service.count(),
-    users: await prisma.user.count(),
-    periods: await prisma.period.count(),
-    bills: await prisma.bill.count(),
-    readings: await prisma.reading.count(),
-    charges: await prisma.charge.count(),
-    payments: await prisma.payment.count(),
-    statements: await prisma.statement.count(),
-  }
-  console.log("Importado:")
-  for (const [k, v] of Object.entries(counts)) console.log(`  ${k}: ${v}`)
 
   await prisma.$disconnect()
 }
