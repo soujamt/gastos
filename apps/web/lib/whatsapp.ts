@@ -35,15 +35,17 @@ export function enlaceWhatsApp(texto: string): string {
 /** Hasta cuándo y a dónde se paga, si administración ya lo dejó escrito. */
 type Pago = { limite: Date | null; comoPagar: ComoPagar | null }
 
+/** "Pueden pagar hasta el 4 de enero", o que esa fecha ya pasó. */
+export function textoDelLimite(limite: Date): string {
+  const dia = diaYMes.format(limite)
+  return diasHasta(limite) < 0
+    ? `La fecha límite fue el ${dia}`
+    : `Pueden pagar hasta el ${dia}`
+}
+
 function lineasDePago({ limite, comoPagar }: Pago): string[] {
   const lineas: string[] = []
-  if (limite) {
-    lineas.push(
-      diasHasta(limite) < 0
-        ? `La fecha límite fue el ${diaYMes.format(limite)}.`
-        : `Pueden pagar hasta el ${diaYMes.format(limite)}.`
-    )
-  }
+  if (limite) lineas.push(`${textoDelLimite(limite)}.`)
   if (comoPagar) {
     for (const { nombre, numero } of mediosDePago(comoPagar)) {
       lineas.push(`${nombre}: ${celularLegible(numero)}`)
