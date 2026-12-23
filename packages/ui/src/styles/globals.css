@@ -2,7 +2,14 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* El tema oscuro es solo de pantalla: el papel es blanco y sale en claro. */
+@custom-variant dark {
+  @media not print {
+    &:is(.dark *) {
+      @slot;
+    }
+  }
+}
 @source "../../../apps/**/*.{ts,tsx}";
 @source "../../../components/**/*.{ts,tsx}";
 @source "../**/*.{ts,tsx}";
@@ -177,81 +184,83 @@
   --orb-3: oklch(0.85 0.11 195);
 }
 
-.dark {
-  --background: oklch(0.155 0.01 265);
-  --foreground: oklch(0.96 0 0);
-  --card: oklch(0.215 0 0);
-  --card-foreground: oklch(0.96 0 0);
-  /* Series de gráficos ajustadas a la superficie oscura: validadas en banda de
-     luminosidad (0.48-0.67), croma, separación para daltonismo y contraste. */
-  --chart-2: oklch(0.66 0.13 153);
-  --chart-3: oklch(0.66 0.15 74);
-  --chart-4: oklch(0.66 0.14 247);
-  --popover: oklch(0.225 0 0);
-  --popover-foreground: oklch(0.96 0 0);
-  --primary: oklch(0.861 0.216 136.5);
-  --primary-foreground: oklch(0.2 0.03 140);
-  --primary-text: oklch(0.861 0.216 136.5);
-  --secondary: oklch(1 0 0 / 8%);
-  --secondary-foreground: oklch(0.94 0 0);
-  --muted: oklch(1 0 0 / 7%);
-  --muted-foreground: oklch(0.72 0.01 260);
-  --accent: oklch(1 0 0 / 10%);
-  --accent-foreground: oklch(0.96 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.861 0.216 136.5);
-  --sidebar: oklch(0.145 0 0);
-  --sidebar-foreground: oklch(0.93 0 0);
-  --sidebar-primary: oklch(0.861 0.216 136.5);
-  --sidebar-primary-foreground: oklch(0.2 0.03 140);
-  --sidebar-accent: oklch(1 0 0 / 8%);
-  --sidebar-accent-foreground: oklch(0.99 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.861 0.216 136.5);
-  --sidebar-active: oklch(1 0 0 / 8%);
-  /* Sobre fondo oscuro las sombras de profundidad no se ven: queda el anillo. */
-  --elevation-surface: 0 0 0 1px oklch(1 0 0 / 0.08);
-  --elevation-surface-hover: 0 0 0 1px oklch(1 0 0 / 0.13);
-  --elevation-hero: 0 0 0 1px oklch(1 0 0 / 0.08);
-  --elevation-overlay:
-    0 0 0 1px oklch(1 0 0 / 0.1), 0 24px 48px -12px oklch(0 0 0 / 0.6);
-  --elevation-panel: 0 0 0 1px oklch(1 0 0 / 0.06);
-  --glass-fill: oklch(0.25 0.012 265 / 0.5);
-  --glass-fill-strong: oklch(0.23 0.012 265 / 0.82);
-  --glass-fill-control: oklch(1 0 0 / 0.07);
-  --glass-fill-soft: oklch(0.25 0.012 265 / 0.3);
-  --glass-lens: oklch(1 0 0 / 0.14);
-  --glass-rim: oklch(1 0 0 / 0.1);
-  --glass-highlight: oklch(1 0 0 / 0.16);
-  --glass-sheen: oklch(1 0 0 / 0.05);
-  --glass-shade: oklch(0 0 0 / 0.2);
-  --glass-shadow:
-    0 1px 2px oklch(0 0 0 / 0.3), 0 16px 40px -18px oklch(0 0 0 / 0.8);
-  --glass-shadow-overlay:
-    0 2px 8px oklch(0 0 0 / 0.35), 0 28px 64px -16px oklch(0 0 0 / 0.85);
-  --glass-shadow-control: 0 1px 2px oklch(0 0 0 / 0.3);
-  --field: oklch(1 0 0 / 0.045);
-  /* En oscuro, la luz del color del sistema va apagada (mezclada con negro)
-     para que no aclare el fondo bajo el texto gris. */
-  --ambient-1: color-mix(
-    in oklch,
-    color-mix(in oklch, var(--primary) 55%, black) 32%,
-    transparent
-  );
-  --ambient-2: oklch(0.45 0.14 260 / 0.4);
-  --ambient-3: oklch(0.42 0.14 320 / 0.3);
-  --orb-1: color-mix(in oklch, var(--primary) 55%, black);
-  --orb-2: oklch(0.4 0.15 300);
-  --orb-3: oklch(0.42 0.11 210);
-}
+@media not print {
+  .dark {
+    --background: oklch(0.155 0.01 265);
+    --foreground: oklch(0.96 0 0);
+    --card: oklch(0.215 0 0);
+    --card-foreground: oklch(0.96 0 0);
+    /* Series de gráficos ajustadas a la superficie oscura: validadas en banda de
+       luminosidad (0.48-0.67), croma, separación para daltonismo y contraste. */
+    --chart-2: oklch(0.66 0.13 153);
+    --chart-3: oklch(0.66 0.15 74);
+    --chart-4: oklch(0.66 0.14 247);
+    --popover: oklch(0.225 0 0);
+    --popover-foreground: oklch(0.96 0 0);
+    --primary: oklch(0.861 0.216 136.5);
+    --primary-foreground: oklch(0.2 0.03 140);
+    --primary-text: oklch(0.861 0.216 136.5);
+    --secondary: oklch(1 0 0 / 8%);
+    --secondary-foreground: oklch(0.94 0 0);
+    --muted: oklch(1 0 0 / 7%);
+    --muted-foreground: oklch(0.72 0.01 260);
+    --accent: oklch(1 0 0 / 10%);
+    --accent-foreground: oklch(0.96 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.861 0.216 136.5);
+    --sidebar: oklch(0.145 0 0);
+    --sidebar-foreground: oklch(0.93 0 0);
+    --sidebar-primary: oklch(0.861 0.216 136.5);
+    --sidebar-primary-foreground: oklch(0.2 0.03 140);
+    --sidebar-accent: oklch(1 0 0 / 8%);
+    --sidebar-accent-foreground: oklch(0.99 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.861 0.216 136.5);
+    --sidebar-active: oklch(1 0 0 / 8%);
+    /* Sobre fondo oscuro las sombras de profundidad no se ven: queda el anillo. */
+    --elevation-surface: 0 0 0 1px oklch(1 0 0 / 0.08);
+    --elevation-surface-hover: 0 0 0 1px oklch(1 0 0 / 0.13);
+    --elevation-hero: 0 0 0 1px oklch(1 0 0 / 0.08);
+    --elevation-overlay:
+      0 0 0 1px oklch(1 0 0 / 0.1), 0 24px 48px -12px oklch(0 0 0 / 0.6);
+    --elevation-panel: 0 0 0 1px oklch(1 0 0 / 0.06);
+    --glass-fill: oklch(0.25 0.012 265 / 0.5);
+    --glass-fill-strong: oklch(0.23 0.012 265 / 0.82);
+    --glass-fill-control: oklch(1 0 0 / 0.07);
+    --glass-fill-soft: oklch(0.25 0.012 265 / 0.3);
+    --glass-lens: oklch(1 0 0 / 0.14);
+    --glass-rim: oklch(1 0 0 / 0.1);
+    --glass-highlight: oklch(1 0 0 / 0.16);
+    --glass-sheen: oklch(1 0 0 / 0.05);
+    --glass-shade: oklch(0 0 0 / 0.2);
+    --glass-shadow:
+      0 1px 2px oklch(0 0 0 / 0.3), 0 16px 40px -18px oklch(0 0 0 / 0.8);
+    --glass-shadow-overlay:
+      0 2px 8px oklch(0 0 0 / 0.35), 0 28px 64px -16px oklch(0 0 0 / 0.85);
+    --glass-shadow-control: 0 1px 2px oklch(0 0 0 / 0.3);
+    --field: oklch(1 0 0 / 0.045);
+    /* En oscuro, la luz del color del sistema va apagada (mezclada con negro)
+       para que no aclare el fondo bajo el texto gris. */
+    --ambient-1: color-mix(
+      in oklch,
+      color-mix(in oklch, var(--primary) 55%, black) 32%,
+      transparent
+    );
+    --ambient-2: oklch(0.45 0.14 260 / 0.4);
+    --ambient-3: oklch(0.42 0.14 320 / 0.3);
+    --orb-1: color-mix(in oklch, var(--primary) 55%, black);
+    --orb-2: oklch(0.4 0.15 300);
+    --orb-3: oklch(0.42 0.11 210);
+  }
 
-/* La barra lateral vive dentro de un ámbito .dark (sus colores de marca son
-   los de fondo oscuro), así que su humo se define solo en la raíz: en el
-   tema oscuro de la página es más claro que el fondo para que se distinga. */
-:root.dark {
-  --glass-smoke: oklch(0.215 0.012 265 / 0.62);
+  /* La barra lateral vive dentro de un ámbito .dark (sus colores de marca son
+     los de fondo oscuro), así que su humo se define solo en la raíz: en el
+     tema oscuro de la página es más claro que el fondo para que se distinga. */
+  :root.dark {
+    --glass-smoke: oklch(0.215 0.012 265 / 0.62);
+  }
 }
 
 @layer base {

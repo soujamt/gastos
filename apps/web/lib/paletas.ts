@@ -384,18 +384,19 @@ const variablesLuces = (a: Ambiente) =>
  * nada: ya está en globals.css. Los selectores llevan `html` para ganarle a
  * los de globals.css sin depender del orden, y `.dark` cubre también la barra
  * lateral, que vive en su propio ámbito oscuro. Las luces de un tema completo
- * siguen al modo de la página, no a ese ámbito: van en `html:root.dark`.
+ * siguen al modo de la página, no a ese ámbito: van en `html:root.dark`. Lo
+ * oscuro es solo de pantalla, como en globals.css: se imprime en claro.
  */
 export function estilosDe(valor: string | null | undefined): string {
   if (!valor || valor === COLOR_PREDETERMINADO) return ""
   const { claro, oscuro, ambiente } = paletaDe(valor)
   if (!ambiente) {
-    return `html:root{${variables(claro)}}html.dark,html .dark{${variables(oscuro)}}`
+    return `html:root{${variables(claro)}}@media not print{html.dark,html .dark{${variables(oscuro)}}}`
   }
   return (
     `html:root{${variables(claro)}${variablesFondo(ambiente.claro)}${variablesLuces(ambiente.claro)}}` +
-    `html.dark,html .dark{${variables(oscuro)}${variablesFondo(ambiente.oscuro)}}` +
-    `html:root.dark{${variablesLuces(ambiente.oscuro)}}`
+    `@media not print{html.dark,html .dark{${variables(oscuro)}${variablesFondo(ambiente.oscuro)}}` +
+    `html:root.dark{${variablesLuces(ambiente.oscuro)}}}`
   )
 }
 
