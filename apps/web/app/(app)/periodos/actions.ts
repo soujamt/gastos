@@ -7,6 +7,7 @@ import { z } from "zod"
 import { requireAdmin } from "@/lib/auth-guards"
 import { motivoDeCierre } from "@/lib/candado"
 import { constanciasDePago } from "@/lib/constancias"
+import { deudaTrasCambiar } from "@/lib/deudas"
 import { fechaDeCalendario, hoyEnLima } from "@/lib/fechas"
 import { flash } from "@/lib/flash"
 import {
@@ -634,18 +635,40 @@ export async function addPayment(
     include: { family: { select: { name: true } } },
   })
   await recomputeStatement(periodId, pago.familyId)
+  revalidatePath(`/periodos/${periodId}`)
+  revalidatePath("/pagos")
 
+  const { debe, corte } = await deudaTrasCambiar(periodId, pago.familyId)
+  if (corte) {
+    await avisarDelCorte("El pago se registró", corte.mes)
+    return { ok: true }
+  }
   const constancia = (await constanciasDePago([payment])).get(payment.id)
   await flash(
     "success",
     "Pago registrado",
-    `${soles.format(pago.amount)} de ${payment.family.name}`,
+    `${soles.format(pago.amount)} de ${payment.family.name}. ${comoQueda(debe)}`,
     constancia ? { label: "Enviar constancia", href: constancia } : undefined
   )
-
-  revalidatePath(`/periodos/${periodId}`)
-  revalidatePath("/pagos")
   return { ok: true }
+}
+
+/** Lo que debe la familia ahora, para que se note que su pago contó. */
+function comoQueda(debe: number) {
+  if (debe > 0) return `Ahora debe ${soles.format(debe)}.`
+  return debe < 0 ? `Tiene ${soles.format(-debe)} a favor.` : "Está al día."
+}
+
+/**
+ * Un pago de un mes anterior baja la deuda de los siguientes, salvo que alguno
+ * la tenga escrita a mano: hay que decirlo, o parecería que ya se descontó.
+ */
+function avisarDelCorte(hecho: string, mes: string) {
+  return flash(
+    "error",
+    `${hecho}, pero la deuda de hoy no cambió`,
+    `La deuda anterior de ${mes} se escribió a mano. Revísala en ese mes, en Otros cargos.`
+  )
 }
 
 /** Corrige un pago sin borrarlo: monto, fecha, método, nota o familia. */
@@ -667,16 +690,22 @@ export async function updatePayment(
   await prisma.payment.update({ where: { id: paymentId }, data: pago })
   // Si el pago cambió de familia, cambian las dos cuentas.
   const afectadas = new Set([before.familyId, pago.familyId])
+  let corte: { mes: string } | null = null
   for (const familyId of afectadas) {
     await recomputeStatement(before.periodId, familyId)
+    corte ??= (await deudaTrasCambiar(before.periodId, familyId)).corte
   }
-  await flash(
-    "success",
-    "Pago actualizado",
-    afectadas.size > 1
-      ? "Los saldos de las dos familias se recalcularon."
-      : "El saldo de la familia se recalculó."
-  )
+  if (corte) {
+    await avisarDelCorte("El pago se actualizó", corte.mes)
+  } else {
+    await flash(
+      "success",
+      "Pago actualizado",
+      afectadas.size > 1
+        ? "Los saldos de las dos familias se recalcularon."
+        : "El saldo de la familia se recalculó."
+    )
+  }
 
   revalidatePath(`/periodos/${before.periodId}`)
   revalidatePath("/pagos")
@@ -693,11 +722,16 @@ export async function deletePayment(formData: FormData) {
 
   await prisma.payment.delete({ where: { id } })
   await recomputeStatement(payment.periodId, payment.familyId)
-  await flash(
-    "success",
-    "Pago eliminado",
-    "El saldo de la familia se recalculó."
-  )
+  const { corte } = await deudaTrasCambiar(payment.periodId, payment.familyId)
+  if (corte) {
+    await avisarDelCorte("El pago se eliminó", corte.mes)
+  } else {
+    await flash(
+      "success",
+      "Pago eliminado",
+      "El saldo de la familia se recalculó."
+    )
+  }
 
   revalidatePath(`/periodos/${payment.periodId}`)
   revalidatePath("/pagos")
