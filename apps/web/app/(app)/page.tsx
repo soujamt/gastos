@@ -122,7 +122,7 @@ export default async function DashboardPage() {
           ),
           origenDeLaPeticion(),
           leerComoPagar(),
-          pasosDelMes(latestPeriod, latestPeriod.statements),
+          pasosDelMes(latestPeriod, balances),
         ])
       : [new Map<number, never>(), "", null, null]
 
