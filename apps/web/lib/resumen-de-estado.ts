@@ -1,6 +1,10 @@
 import type { EstadoDeCuenta } from "@/lib/estado-de-cuenta"
 import { ZONA_HORARIA } from "@/lib/fechas"
-import { celularLegible, mediosDePago } from "@/lib/medios-de-pago"
+import {
+  celularLegible,
+  mediosDePago,
+  textoDelEfectivo,
+} from "@/lib/medios-de-pago"
 import { textoDelLimite } from "@/lib/whatsapp"
 
 /**
@@ -21,6 +25,8 @@ export type ResumenDeEstado = {
   /** A dónde se paga. Vacío si no deben o si no está escrito en Pagos. */
   medios: { nombre: string; numero: string }[]
   titular: string | null
+  /** "También pueden pagar en efectivo", si se recibe. */
+  efectivo: string | null
   /** El día en que se hizo: a diferencia del enlace, una imagen no cambia. */
   emitido: string
 }
@@ -55,6 +61,7 @@ export function resumenDeEstado(estado: EstadoDeCuenta): ResumenDeEstado {
       numero: celularLegible(numero),
     })),
     titular: (medios.length > 0 && comoPagar?.titular) || null,
+    efectivo: debe && comoPagar ? textoDelEfectivo(comoPagar) : null,
     emitido: dia.format(new Date()),
   }
 }

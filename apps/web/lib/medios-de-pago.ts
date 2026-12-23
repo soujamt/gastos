@@ -1,6 +1,6 @@
 /**
- * A dónde pagan las familias. Lo escribe administración en Pagos y sale en los
- * mensajes y en el estado de cuenta (ver lib/como-pagar.ts).
+ * Cómo pagan las familias. Lo escribe administración en Pagos y sale en lo que
+ * se manda por WhatsApp y en el estado de cuenta (ver lib/como-pagar.ts).
  */
 export type ComoPagar = {
   /** Los 9 dígitos del celular, o vacío si no se usa. */
@@ -8,6 +8,8 @@ export type ComoPagar = {
   plin: string
   /** El nombre que aparece al pagar, para confirmar que es la persona. */
   titular: string
+  /** También se recibe en la mano. */
+  efectivo: boolean
 }
 
 /** Los 9 dígitos de un celular peruano, se escriba como se escriba. */
@@ -31,4 +33,12 @@ export function mediosDePago({
     { nombre: "Yape", numero: yape },
     { nombre: "Plin", numero: plin },
   ].filter((medio) => medio.numero)
+}
+
+/** Lo que se le dice a la familia, sin punto final; null si no se recibe. */
+export function textoDelEfectivo(comoPagar: ComoPagar): string | null {
+  if (!comoPagar.efectivo) return null
+  return mediosDePago(comoPagar).length > 0
+    ? "También pueden pagar en efectivo"
+    : "Pueden pagar en efectivo"
 }

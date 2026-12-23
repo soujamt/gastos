@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma"
 
 export type ComoPagarState = { error?: string; ok?: boolean } | undefined
 
-/** Guarda a dónde pagan las familias. Con los celulares vacíos, se quita. */
+/** Guarda cómo pagan las familias. Sin celulares ni efectivo, se quita. */
 export async function guardarComoPagar(
   _prev: ComoPagarState,
   formData: FormData
@@ -23,6 +23,7 @@ export async function guardarComoPagar(
     titular: String(formData.get("titular") ?? "")
       .trim()
       .slice(0, 80),
+    efectivo: formData.has("efectivo"),
   }
   for (const [campo, nombre] of [
     ["yape", "Yape"],
@@ -39,7 +40,7 @@ export async function guardarComoPagar(
     datos[campo] = celular
   }
 
-  if (datos.yape || datos.plin) {
+  if (datos.yape || datos.plin || datos.efectivo) {
     const value = JSON.stringify(datos)
     await prisma.appSetting.upsert({
       where: { key: CLAVE_COMO_PAGAR },

@@ -254,6 +254,7 @@ function enPalabras(r: ResumenDeEstado): string {
     ),
     ...r.medios.map((m) => `${m.nombre}: ${m.numero}`),
     r.titular && `A nombre de ${r.titular}`,
+    r.efectivo,
   ]
     .filter(Boolean)
     .join(". ")

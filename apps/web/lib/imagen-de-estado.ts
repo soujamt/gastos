@@ -23,6 +23,7 @@ const TINTA = "#171717"
 const GRIS = "#5c5f66"
 const LINEA = "#e9eaec"
 const SUAVE = "#f3f4f6"
+const LINEA_EN_SUAVE = "#dddfe4"
 /**
  * El azul y el verde del logo, oscuros para que el blanco se lea encima. Van
  * planos: con un degradado la imagen pesa más del doble.
@@ -180,9 +181,11 @@ function detalle({ filas }: ResumenDeEstado): Pieza[] {
   }))
 }
 
-function comoPagar({ medios, titular }: ResumenDeEstado): Pieza[] {
-  if (medios.length === 0) return []
-  const alto = 22 + medios.length * 27 + (titular ? 21 : 0)
+function comoPagar({ medios, titular, efectivo }: ResumenDeEstado): Pieza[] {
+  if (medios.length === 0 && !efectivo) return []
+  const altoMedios =
+    medios.length > 0 ? 22 + medios.length * 27 + (titular ? 21 : 0) : 0
+  const alto = altoMedios + (efectivo ? 38 : 0)
   const izquierda = MARGEN + 16
   const derecha = DERECHA - 16
   return [
@@ -205,9 +208,21 @@ function comoPagar({ medios, titular }: ResumenDeEstado): Pieza[] {
           })
         })
         if (titular) {
-          pincel.escribir(`A nombre de ${titular}`, izquierda, y + alto - 14, {
-            tamano: 13.5,
-            color: GRIS,
+          pincel.escribir(
+            `A nombre de ${titular}`,
+            izquierda,
+            y + altoMedios - 14,
+            { tamano: 13.5, color: GRIS, ancho: derecha - izquierda }
+          )
+        }
+        if (efectivo) {
+          const borde = y + altoMedios
+          if (altoMedios > 0) {
+            pincel.caja(MARGEN, borde, UTIL, 1, 0, LINEA_EN_SUAVE)
+          }
+          pincel.escribir(efectivo, izquierda, borde + 24, {
+            tamano: 15,
+            peso: 500,
             ancho: derecha - izquierda,
           })
         }

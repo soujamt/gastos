@@ -5,6 +5,7 @@ import {
   celularLegible,
   type ComoPagar,
   mediosDePago,
+  textoDelEfectivo,
 } from "@/lib/medios-de-pago"
 
 /**
@@ -32,7 +33,7 @@ export function enlaceWhatsApp(texto: string): string {
   return `https://wa.me/?text=${encodeURIComponent(texto)}`
 }
 
-/** Hasta cuándo y a dónde se paga, si administración ya lo dejó escrito. */
+/** Hasta cuándo y cómo se paga, si administración ya lo dejó escrito. */
 type Pago = { limite: Date | null; comoPagar: ComoPagar | null }
 
 /** "Pueden pagar hasta el 4 de enero", o que esa fecha ya pasó. */
@@ -47,10 +48,15 @@ function lineasDePago({ limite, comoPagar }: Pago): string[] {
   const lineas: string[] = []
   if (limite) lineas.push(`${textoDelLimite(limite)}.`)
   if (comoPagar) {
-    for (const { nombre, numero } of mediosDePago(comoPagar)) {
+    const medios = mediosDePago(comoPagar)
+    for (const { nombre, numero } of medios) {
       lineas.push(`${nombre}: ${celularLegible(numero)}`)
     }
-    if (comoPagar.titular) lineas.push(`A nombre de ${comoPagar.titular}`)
+    if (medios.length > 0 && comoPagar.titular) {
+      lineas.push(`A nombre de ${comoPagar.titular}`)
+    }
+    const efectivo = textoDelEfectivo(comoPagar)
+    if (efectivo) lineas.push(`${efectivo}.`)
   }
   return lineas.length > 0 ? ["", ...lineas] : []
 }

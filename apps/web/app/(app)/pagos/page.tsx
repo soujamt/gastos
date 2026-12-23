@@ -115,7 +115,7 @@ export default async function PagosPage() {
           isAdmin ? (
             <FormDialog
               title="Cómo pagar"
-              description="A dónde te pagan las familias."
+              description="Cómo te pagan las familias."
               label="Cómo pagar"
               mode="custom"
             >
