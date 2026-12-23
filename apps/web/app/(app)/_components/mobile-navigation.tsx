@@ -57,7 +57,7 @@ export function MobileNavigation({
               accion={
                 <DialogClose
                   aria-label="Cerrar el menú"
-                  className="flex size-8 shrink-0 items-center justify-center rounded-lg text-neutral-400 transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-primary/70"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-lg text-neutral-400 transition-colors outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring/70"
                 >
                   <IconoCerrar className="size-5" />
                 </DialogClose>

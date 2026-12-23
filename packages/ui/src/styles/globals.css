@@ -86,7 +86,7 @@
      paso más oscuro del mismo tono: --primary-text. */
   --primary: oklch(0.861 0.216 136.5);
   --primary-foreground: oklch(0.2 0.03 140);
-  --primary-text: oklch(0.5 0.15 140);
+  --primary-text: oklch(0.485 0.15 140);
   /* Rellenos y bordes translúcidos: sobre vidrio toman el color de lo que hay
      detrás en vez de dejar parches grises. Sobre blanco valen lo mismo que
      los grises sólidos de antes. */
@@ -97,7 +97,8 @@
   --muted-foreground: oklch(0.45 0.01 260);
   --accent: oklch(0 0 0 / 6%);
   --accent-foreground: oklch(0.31 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  /* El rojo de deudas y borrar: 4.5:1 también sobre su propio tinte al 10%. */
+  --destructive: oklch(0.48 0.196 27.3);
   --border: oklch(0 0 0 / 9%);
   --input: oklch(0 0 0 / 12%);
   --ring: oklch(0.58 0.16 140);
@@ -128,7 +129,7 @@
      de contenido. Sigue al tema: gris claro en claro, casi negro en oscuro. */
   --sidebar: oklch(0.962 0 0);
   --sidebar-foreground: oklch(0.205 0 0);
-  --sidebar-primary: oklch(0.5 0.15 140);
+  --sidebar-primary: oklch(0.485 0.15 140);
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0 0 0 / 5%);
   --sidebar-accent-foreground: oklch(0.205 0 0);
@@ -171,18 +172,19 @@
   /* Campos de texto: casi opacos, para leer bien lo que se escribe. */
   --field: oklch(1 0 0 / 0.68);
   /* Fondo de la app: tres luces suaves detrás del vidrio. La primera sale del
-     color del sistema (Apariencia), aclarado para que el texto gris siga
-     pasando AA encima aunque el color elegido sea oscuro. */
+     color del sistema (Apariencia), aclarado; ver el @supports de abajo. */
+  --ambient-brand: var(--primary);
   --ambient-1: color-mix(
     in oklch,
-    color-mix(in oklch, var(--primary) 50%, white) 40%,
+    color-mix(in oklch, var(--ambient-brand) 50%, white) 40%,
     transparent
   );
   --ambient-2: oklch(0.82 0.1 245 / 0.4);
   --ambient-3: oklch(0.85 0.09 330 / 0.32);
   /* Luces de las pantallas de entrada (login): manchas de color detrás del
      vidrio para que se note el esmerilado. Nunca detrás de texto suelto. */
-  --orb-1: color-mix(in oklch, var(--primary) 65%, white);
+  --orb-brand: var(--primary);
+  --orb-1: color-mix(in oklch, var(--orb-brand) 65%, white);
   --orb-2: oklch(0.8 0.13 300);
   --orb-3: oklch(0.85 0.11 195);
 }
@@ -209,7 +211,7 @@
     --muted-foreground: oklch(0.72 0.01 260);
     --accent: oklch(1 0 0 / 10%);
     --accent-foreground: oklch(0.96 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
+    --destructive: oklch(0.75 0.15 22.2);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.861 0.216 136.5);
@@ -253,9 +255,9 @@
     );
     --ambient-2: oklch(0.45 0.14 260 / 0.4);
     --ambient-3: oklch(0.42 0.14 320 / 0.3);
-    --orb-1: color-mix(in oklch, var(--primary) 55%, black);
+    --orb-1: color-mix(in oklch, var(--orb-brand) 55%, black);
     --orb-2: oklch(0.4 0.15 300);
-    --orb-3: oklch(0.42 0.11 210);
+    --orb-3: oklch(0.39 0.1 210);
   }
 
   /* La barra lateral vive dentro de un ámbito .dark (sus colores de marca son
@@ -263,6 +265,25 @@
      tema oscuro de la página es más claro que el fondo para que se distinga. */
   :root.dark {
     --glass-smoke: oklch(0.215 var(--glass-tint) / 0.62);
+  }
+}
+
+/* El color del sistema antes de mezclarse en las luces. En claro, uno oscuro
+   entra con un mínimo de luz, para que los textos de encima sigan pasando AA, y
+   con más croma, para que se siga notando de qué color es. En oscuro, uno muy
+   claro entra apagado. Va aparte porque a un navegador que no entienda
+   oklch(from …) se le anularía el fondo entero: ese usa el color tal cual. */
+@supports (color: oklch(from red max(l, 0.74) calc(c * 1.5) h)) {
+  :root {
+    --ambient-brand: oklch(
+      from var(--primary) max(l, 0.74) calc(c * (1 + max(0, 0.74 - l) * 1.5)) h
+    );
+    --orb-brand: oklch(from var(--primary) max(l, 0.6) c h);
+  }
+  @media not print {
+    .dark {
+      --orb-brand: oklch(from var(--primary) min(l, 0.78) c h);
+    }
   }
 }
 

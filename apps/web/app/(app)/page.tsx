@@ -242,19 +242,19 @@ export default async function DashboardPage() {
             <div className="min-h-8 flex-1" />
             <div className="grid grid-cols-2 gap-6 border-t border-white/15 pt-5 sm:grid-cols-3">
               <div>
-                <p className="text-xs text-white/60">Total facturado</p>
+                <p className="text-xs text-white/65">Total facturado</p>
                 <p className="mt-1 font-semibold tabular-nums">
                   {soles.format(totals.billed)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-white/60">Total cobrado</p>
+                <p className="text-xs text-white/65">Total cobrado</p>
                 <p className="mt-1 font-semibold tabular-nums">
                   {soles.format(totals.paid)}
                 </p>
               </div>
               <div className="col-span-2 sm:col-span-1">
-                <p className="text-xs text-white/60">Avance</p>
+                <p className="text-xs text-white/65">Avance</p>
                 <p className="mt-1 font-semibold tabular-nums">
                   {collectionRate}% conciliado
                 </p>

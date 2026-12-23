@@ -7,9 +7,10 @@ import type { Paleta } from "./paletas"
  *
  * Para agregar uno, los colores se miden en claro y en oscuro contra el peor
  * fondo: el centro de cada luz, con y sin vidrio encima. Los textos (acento,
- * alerta y el del botón) piden 4.5:1, también sobre su propio tinte; el anillo
+ * alerta y el del botón) piden 4.5:1, también sobre su propio tinte (el de
+ * borrar llega al 15% en claro y al 20% en oscuro con el mouse); el anillo
  * de foco, 3:1. El brillo del botón lo aclara: si su texto es blanco, el color
- * sin brillo necesita 5.8:1. La alerta va a 15° o más del tono del botón, para
+ * sin brillo necesita 6:1. La alerta va a 15° o más del tono del botón, para
  * que una deuda no se confunda con «Guardar».
  */
 export const TEMAS: Paleta[] = [
@@ -47,7 +48,7 @@ export const TEMAS: Paleta[] = [
           "oklch(0.87 0.077 49)",
           "oklch(0.9 0.07 65)",
         ],
-        alerta: "oklch(0.5 0.2 12)",
+        alerta: "oklch(0.49 0.195 12)",
       },
       oscuro: {
         fondo: "#110b08",
@@ -148,7 +149,7 @@ export const TEMAS: Paleta[] = [
           "oklch(0.9 0.12 90)",
           "oklch(0.84 0.09 55)",
         ],
-        alerta: "oklch(0.5 0.2 25)",
+        alerta: "oklch(0.49 0.198 25)",
       },
       oscuro: {
         fondo: "#100c06",
@@ -249,7 +250,7 @@ export const TEMAS: Paleta[] = [
           "oklch(0.86 0.12 135)",
           "oklch(0.9 0.11 92)",
         ],
-        alerta: "oklch(0.505 0.2 25)",
+        alerta: "oklch(0.49 0.198 25)",
       },
       oscuro: {
         fondo: "#070e09",
@@ -299,7 +300,7 @@ export const TEMAS: Paleta[] = [
           "oklch(0.84 0.1 215)",
           "oklch(0.91 0.075 82)",
         ],
-        alerta: "oklch(0.495 0.2 25)",
+        alerta: "oklch(0.49 0.198 25)",
       },
       oscuro: {
         fondo: "#060c13",

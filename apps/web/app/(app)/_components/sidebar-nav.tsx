@@ -96,7 +96,7 @@ export function isActiveHref(pathname: string, href: string) {
 }
 
 const claseItem =
-  "group/item flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-[background-color,color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-primary/70"
+  "group/item flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-[background-color,color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-sidebar-ring/70"
 
 function claseEstado(activo: boolean) {
   return activo

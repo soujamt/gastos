@@ -67,7 +67,11 @@ export const PATRON_HEX = /^#[0-9a-f]{6}$/
 const blanco = "oklch(1 0 0)"
 const tinta = "oklch(0.145 0 0)"
 
-/** Paleta de un tono medio: blanco encima, acento más claro en oscuro. */
+/**
+ * Paleta de un tono medio: blanco encima, acento más claro en oscuro. La
+ * luminosidad del botón y del acento es la que pide el contraste ya pintado
+ * (ver PEDIDO, más abajo).
+ */
 function media(
   primario: string,
   acentoClaro: string,
@@ -95,7 +99,7 @@ export const COLORES: Paleta[] = [
       primario: "oklch(0.861 0.216 136.5)",
       texto: "oklch(0.2 0.03 140)",
       anillo: "oklch(0.58 0.16 140)",
-      acento: "oklch(0.5 0.15 140)",
+      acento: "oklch(0.485 0.15 140)",
     },
     oscuro: {
       primario: "oklch(0.861 0.216 136.5)",
@@ -108,8 +112,8 @@ export const COLORES: Paleta[] = [
     valor: "verde",
     nombre: "Verde",
     ...media(
-      "oklch(49.5% 0.135 148)",
-      "oklch(49.5% 0.135 148)",
+      "oklch(48.5% 0.135 148)",
+      "oklch(44.5% 0.129 148)",
       "oklch(80% 0.149 148)",
       "oklch(88.5% 0.122 148)"
     ),
@@ -118,8 +122,8 @@ export const COLORES: Paleta[] = [
     valor: "esmeralda",
     nombre: "Esmeralda",
     ...media(
-      "oklch(49.5% 0.128 163)",
-      "oklch(49.5% 0.128 163)",
+      "oklch(48.7% 0.11 160)",
+      "oklch(44.5% 0.101 160)",
       "oklch(80% 0.14 163)",
       "oklch(88.5% 0.115 163)"
     ),
@@ -128,8 +132,8 @@ export const COLORES: Paleta[] = [
     valor: "turquesa",
     nombre: "Turquesa",
     ...media(
-      "oklch(49.5% 0.12 184)",
-      "oklch(49.5% 0.12 184)",
+      "oklch(49% 0.088 181)",
+      "oklch(44.5% 0.08 181)",
       "oklch(80% 0.132 184)",
       "oklch(88.5% 0.108 184)"
     ),
@@ -138,8 +142,8 @@ export const COLORES: Paleta[] = [
     valor: "celeste",
     nombre: "Celeste",
     ...media(
-      "oklch(49.5% 0.128 232)",
-      "oklch(49.5% 0.128 232)",
+      "oklch(50% 0.111 238)",
+      "oklch(45.5% 0.101 238)",
       "oklch(80% 0.14 232)",
       "oklch(88.5% 0.115 232)"
     ),
@@ -148,8 +152,8 @@ export const COLORES: Paleta[] = [
     valor: "azul",
     nombre: "Azul",
     ...media(
-      "oklch(56.5% 0.175 258)",
-      "oklch(49.5% 0.15 258)",
+      "oklch(51% 0.175 258)",
+      "oklch(46% 0.15 258)",
       "oklch(80% 0.165 258)",
       "oklch(88.5% 0.135 258)"
     ),
@@ -158,8 +162,8 @@ export const COLORES: Paleta[] = [
     valor: "indigo",
     nombre: "Índigo",
     ...media(
-      "oklch(56.5% 0.175 272)",
-      "oklch(49.5% 0.15 272)",
+      "oklch(51% 0.175 272)",
+      "oklch(46.5% 0.15 272)",
       "oklch(80% 0.165 272)",
       "oklch(88.5% 0.135 272)"
     ),
@@ -168,8 +172,8 @@ export const COLORES: Paleta[] = [
     valor: "violeta",
     nombre: "Violeta",
     ...media(
-      "oklch(56.5% 0.184 290)",
-      "oklch(49.5% 0.158 290)",
+      "oklch(51.5% 0.184 290)",
+      "oklch(47% 0.158 290)",
       "oklch(80% 0.173 290)",
       "oklch(88.5% 0.142 290)"
     ),
@@ -178,8 +182,8 @@ export const COLORES: Paleta[] = [
     valor: "fucsia",
     nombre: "Fucsia",
     ...media(
-      "oklch(56.5% 0.184 325)",
-      "oklch(49.5% 0.158 325)",
+      "oklch(53% 0.184 325)",
+      "oklch(47.5% 0.158 325)",
       "oklch(80% 0.173 325)",
       "oklch(88.5% 0.142 325)"
     ),
@@ -188,8 +192,8 @@ export const COLORES: Paleta[] = [
     valor: "rojo",
     nombre: "Rojo",
     ...media(
-      "oklch(56.5% 0.184 25)",
-      "oklch(49.5% 0.158 25)",
+      "oklch(53.5% 0.184 25)",
+      "oklch(47% 0.158 25)",
       "oklch(80% 0.173 25)",
       "oklch(88.5% 0.142 25)"
     ),
@@ -198,8 +202,8 @@ export const COLORES: Paleta[] = [
     valor: "naranja",
     nombre: "Naranja",
     ...media(
-      "oklch(52% 0.15 55)",
-      "oklch(52% 0.15 55)",
+      "oklch(51.6% 0.14 48.5)",
+      "oklch(46.5% 0.126 48.5)",
       "oklch(82% 0.165 55)",
       "oklch(88.5% 0.135 55)"
     ),
@@ -244,6 +248,22 @@ const TEXTO_OSCURO: Oklch = [0.145, 0, 0]
 const BLANCO: Oklch = [1, 0, 0]
 /** La tarjeta en el tema oscuro: ahí se mide el contraste en oscuro. */
 const FONDO_OSCURO: Oklch = [0.215, 0, 0]
+
+/**
+ * Contraste que se le pide al color liso para que ya pintado llegue a AA (4.5:1
+ * los textos, 3:1 el anillo): sobre el botón va un brillo blanco, y los textos
+ * caen sobre las luces del fondo y sobre su propio tinte. Los valores salen de
+ * probar 1675 colores contra el peor de esos fondos.
+ */
+const PEDIDO = {
+  /** El brillo aclara el botón y le quita fuerza al texto blanco. */
+  textoBlanco: 6.1,
+  /** Con el mouse encima el botón se oscurece y se acerca al texto oscuro. */
+  textoOscuro: 5.4,
+  acentoClaro: 7.8,
+  acentoOscuro: 7,
+  anillo: 4,
+}
 
 const redondear = (valor: number, decimales: number) =>
   Number(valor.toFixed(decimales))
@@ -313,17 +333,14 @@ const css = ([L, C, h]: Oklch) =>
 /** Paleta a partir de un color libre: mismo matiz y la luminosidad que pida el contraste. */
 export function paletaPersonalizada(hex: string): Paleta {
   const base = oklchDeHex(hex)
-  const texto =
-    contraste(base, BLANCO) >= contraste(base, TEXTO_OSCURO)
-      ? BLANCO
-      : TEXTO_OSCURO
-  const primario = hastaContraste(
-    base,
-    texto,
-    4.5,
-    texto === BLANCO ? -0.01 : 0.01
+  const conBlanco = contraste(base, BLANCO) >= contraste(base, TEXTO_OSCURO)
+  const texto = conBlanco ? BLANCO : TEXTO_OSCURO
+  const primario = conBlanco
+    ? hastaContraste(base, BLANCO, PEDIDO.textoBlanco, -0.01)
+    : hastaContraste(base, TEXTO_OSCURO, PEDIDO.textoOscuro, 0.01)
+  const acentoOscuro = css(
+    hastaContraste(base, FONDO_OSCURO, PEDIDO.acentoOscuro, 0.01)
   )
-  const anilloOscuro = hastaContraste(base, FONDO_OSCURO, 3, 0.01)
 
   return {
     valor: hex,
@@ -331,15 +348,14 @@ export function paletaPersonalizada(hex: string): Paleta {
     claro: {
       primario: css(primario),
       texto: css(texto),
-      anillo: css(hastaContraste(base, BLANCO, 3, -0.01)),
-      // 5:1 sobre blanco: deja margen para cuando va sobre su propio tinte.
-      acento: css(hastaContraste(base, BLANCO, 5, -0.01)),
+      anillo: css(hastaContraste(base, BLANCO, PEDIDO.anillo, -0.01)),
+      acento: css(hastaContraste(base, BLANCO, PEDIDO.acentoClaro, -0.01)),
     },
     oscuro: {
       primario: css(primario),
       texto: css(texto),
-      anillo: css(anilloOscuro),
-      acento: css(hastaContraste(base, FONDO_OSCURO, 4.5, 0.01)),
+      anillo: acentoOscuro,
+      acento: acentoOscuro,
     },
     ajustado: primario[0] !== base[0],
   }
