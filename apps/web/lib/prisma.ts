@@ -25,7 +25,13 @@ function createPrismaClient(): PrismaClient {
     connectionTimeoutMillis: 10_000,
   })
 
-  return new PrismaClient({ adapter })
+  return new PrismaClient({
+    adapter,
+    // Tras unos minutos sin uso Neon se duerme. Una transacción espera solo 2 s
+    // por su conexión, y a veces no alcanza a despertar: se le da lo mismo que
+    // a las demás consultas.
+    transactionOptions: { maxWait: 10_000, timeout: 10_000 },
+  })
 }
 
 function getClient(): PrismaClient {
