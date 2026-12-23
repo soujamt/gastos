@@ -25,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { type Adelanto, adelantoDe, mesesDesde } from "@/lib/adelanto"
 import { leerComoPagar } from "@/lib/como-pagar"
 import { constanciasDePago } from "@/lib/constancias"
 import { deudasQueNoCuadran } from "@/lib/deudas"
@@ -69,6 +70,7 @@ import {
   OtherChargesForm,
   type OtherChargesInitial,
 } from "./other-charges-form"
+import { PagoReciboForm } from "./pago-recibo-form"
 import { PaymentForm } from "./payment-form"
 import {
   IrASeccion,
@@ -292,10 +294,11 @@ export default async function PeriodoWorkspacePage({
 
   // Cada estado de cuenta se puede mandar por WhatsApp con un enlace de solo
   // lectura, para las familias que no entran a la app.
-  const [origen, constancias, comoPagar] = await Promise.all([
+  const [origen, constancias, comoPagar, desdeEsteMes] = await Promise.all([
     origenDeLaPeticion(),
     constanciasDePago(payments),
     leerComoPagar(),
+    mesesDesde(period),
   ])
 
   const quienesPagan = familiasQuePagan(families, statements)
@@ -662,6 +665,15 @@ export default async function PeriodoWorkspacePage({
                 />
               </FormDialog>
             </div>
+            {bill && service ? (
+              <PagoDelRecibo
+                recibo={bill}
+                servicio={service.name}
+                mes={period.label}
+                adelanto={adelantoDe(bill, desdeEsteMes)}
+                pendiente={isOpen || desdeEsteMes.length === 1}
+              />
+            ) : null}
             {payments.length > 0 ? (
               <div className="overflow-hidden rounded-2xl border border-transparent glass">
                 <MobileList>
@@ -766,6 +778,85 @@ function AccionesEstado({
       </Link>
     </div>
   )
+}
+
+/** Cuándo se le pagó el recibo a la empresa y cuánto hubo que adelantar. */
+function PagoDelRecibo({
+  recibo,
+  servicio,
+  mes,
+  adelanto,
+  pendiente,
+}: {
+  recibo: { id: number; totalAmount: unknown; paidAt: Date | null }
+  servicio: string
+  mes: string
+  adelanto: Adelanto
+  /** Sin fecha en el mes en curso falta pagarlo; en uno viejo, solo anotarla. */
+  pendiente: boolean
+}) {
+  const nombre = `Recibo de ${servicio.toLowerCase()}`
+  const { paidAt } = recibo
+  return (
+    <div className="flex flex-col gap-4 rounded-2xl border border-transparent glass p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div>
+        <h2 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-semibold">
+          {nombre}: {soles.format(Number(recibo.totalAmount))}
+          {paidAt ? (
+            <Badge variant="success">Pagado</Badge>
+          ) : pendiente ? (
+            <Badge variant="warning">Por pagar</Badge>
+          ) : (
+            <Badge variant="muted">Sin fecha de pago</Badge>
+          )}
+        </h2>
+        <p className="mt-1 max-w-prose text-sm text-pretty text-muted-foreground">
+          {paidAt || pendiente
+            ? textoDelAdelanto(paidAt, adelanto)
+            : "Si anotas qué día lo pagaste, verás cuánto adelantaste."}
+        </p>
+      </div>
+      <FormDialog
+        title={nombre}
+        description={`Lo que se le paga a la empresa por ${mes}.`}
+        label={paidAt ? "Cambiar fecha" : "Anotar pago"}
+        mode="custom"
+        className="shrink-0"
+      >
+        <PagoReciboForm
+          billId={recibo.id}
+          pagadoEl={diaDeCalendario(recibo.paidAt)}
+        />
+      </FormDialog>
+    </div>
+  )
+}
+
+function textoDelAdelanto(
+  paidAt: Date | null,
+  { cubierto, adelantado, porRecuperar, conDeudaAnterior }: Adelanto
+) {
+  // Sin esto parecería que falta plata: pagaron más de lo que cubre el recibo.
+  const nota = conDeudaAnterior
+    ? " Lo que pagan cubre primero las deudas anteriores."
+    : ""
+  if (!paidAt) {
+    if (adelantado === 0) return "Las familias ya lo cubrieron completo."
+    return cubierto === 0
+      ? `Las familias todavía no cubren nada: si lo pagas hoy, lo adelantas completo.${nota}`
+      : `Las familias ya cubrieron ${soles.format(cubierto)}: si lo pagas hoy, adelantas ${soles.format(adelantado)}.${nota}`
+  }
+  const dia = longDate.format(paidAt)
+  if (adelantado === 0) {
+    return `Lo pagaste el ${dia} sin adelantar nada: las familias ya lo habían cubierto.`
+  }
+  const adelanto =
+    cubierto === 0
+      ? `Lo pagaste el ${dia} y lo adelantaste completo.`
+      : `Lo pagaste el ${dia}. Las familias habían cubierto ${soles.format(cubierto)} y adelantaste ${soles.format(adelantado)}.`
+  return porRecuperar === 0
+    ? `${adelanto} Ya lo recuperaste.`
+    : `${adelanto} Te falta recuperar ${soles.format(porRecuperar)}.${nota}`
 }
 
 /** Si a la familia ya se le mandó su estado de cuenta, bajo su nombre. */

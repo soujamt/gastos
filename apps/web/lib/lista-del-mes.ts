@@ -82,7 +82,14 @@ export async function pasosDelMes(
       select: { id: true, name: true, hasSubmeter: true },
     }),
     prisma.photo.findMany({ where: { periodId }, select: { slot: true } }),
-    prisma.bill.findFirst({ where: { periodId }, select: { id: true } }),
+    prisma.bill.findFirst({
+      where: { periodId },
+      select: {
+        totalAmount: true,
+        paidAt: true,
+        service: { select: { name: true } },
+      },
+    }),
     prisma.reading.findMany({
       where: { periodId },
       select: { familyId: true },
@@ -188,6 +195,18 @@ export async function pasosDelMes(
             ? `Vuelve a enviarlo a ${quienes(cambiaron)}: sus cargos cambiaron`
             : null,
     },
+    // Va antes de cobrar: el recibo vence y las familias pagan a su ritmo.
+    ...(recibo
+      ? [
+          {
+            titulo: `Pagar el recibo de ${recibo.service.name.toLowerCase()}`,
+            href: seccion("pagos"),
+            falta: recibo.paidAt
+              ? null
+              : `Son ${soles.format(Number(recibo.totalAmount))}`,
+          },
+        ]
+      : []),
     {
       titulo: "Cobrar",
       href: seccion("pagos"),

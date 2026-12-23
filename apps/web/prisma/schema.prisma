@@ -134,6 +134,7 @@ model Bill {
   // el que da el precio real por kWh.
   billedKwh   Int?
   issueDate   DateTime?
+  paidAt      DateTime? // día en que se le pagó a la empresa (medianoche UTC)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
