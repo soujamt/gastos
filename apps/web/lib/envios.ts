@@ -1,7 +1,7 @@
 /**
  * Si a una familia ya se le mandó su estado de cuenta del mes. La app no puede
- * ver WhatsApp: lo da por enviado al abrir el mensaje o copiar el enlace, y se
- * corrige a mano en el estado de cuenta.
+ * ver WhatsApp: lo da por enviado al mandar o copiar la imagen, abrir el mensaje
+ * o copiar el enlace, y se corrige a mano en el estado de cuenta.
  */
 export type Envio =
   /** No debe nada: no hace falta mandárselo. */

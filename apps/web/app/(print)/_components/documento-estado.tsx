@@ -261,18 +261,20 @@ export function DocumentoEstado({
   )
 }
 
-/** Hasta cuándo y a dónde se paga; null si administración no lo ha escrito. */
+/** Hasta cuándo y cómo se paga; null si administración no lo ha escrito. */
 function datosParaPagar({ period, comoPagar }: EstadoDeCuenta) {
   const limite = period.dueDate
   const medios = comoPagar ? mediosDePago(comoPagar) : []
-  if (!limite && medios.length === 0) return null
-  return { limite, medios, titular: comoPagar?.titular }
+  const efectivo = comoPagar?.efectivo ?? false
+  if (!limite && medios.length === 0 && !efectivo) return null
+  return { limite, medios, titular: comoPagar?.titular, efectivo }
 }
 
 function CuandoYComoPagar({
   limite,
   medios,
   titular,
+  efectivo,
 }: NonNullable<ReturnType<typeof datosParaPagar>>) {
   return (
     <section className="flex break-inside-avoid flex-col gap-3 print:order-1">
@@ -297,6 +299,11 @@ function CuandoYComoPagar({
         ))}
         {medios.length > 0 && titular ? (
           <DatoDePago nombre="A nombre de">{titular}</DatoDePago>
+        ) : null}
+        {efectivo ? (
+          <DatoDePago nombre="Efectivo">
+            {medios.length > 0 ? "También se acepta" : "Se acepta"}
+          </DatoDePago>
         ) : null}
       </dl>
     </section>

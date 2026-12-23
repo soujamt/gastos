@@ -10,6 +10,8 @@ const esquema = z.object({
   yape: z.string(),
   plin: z.string(),
   titular: z.string(),
+  // Lo guardado antes de que se pudiera elegir también lo recibe.
+  efectivo: z.boolean().default(true),
 })
 
 /**

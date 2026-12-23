@@ -44,7 +44,7 @@ import { roundToStep } from "@/lib/prorrateo"
 import { requireAdminPage } from "@/lib/viewer"
 import { enlaceWhatsApp, mensajeEstadoDeCuenta } from "@/lib/whatsapp"
 
-import { EnlaceDeEnvio } from "@/components/enlace-de-envio"
+import { EnviarEstado } from "@/components/enviar-estado"
 
 import { AccionesPago } from "../../_components/acciones-pago"
 import { ChargeStatusDot } from "../../_components/charge-status"
@@ -59,7 +59,6 @@ import {
   togglePeriodStatus,
   updatePeriod,
 } from "../actions"
-import { marcarEnvio } from "../envios"
 import { PeriodForm } from "../period-form"
 import {
   ElectricityForm,
@@ -292,8 +291,8 @@ export default async function PeriodoWorkspacePage({
     { valor: "pagos", nombre: "Pagos", cuenta: payments.length },
   ]
 
-  // Cada estado de cuenta se puede mandar por WhatsApp con un enlace de solo
-  // lectura, para las familias que no entran a la app.
+  // Cada estado de cuenta se puede mandar por WhatsApp, como imagen o con un
+  // enlace de solo lectura, para las familias que no entran a la app.
   const [origen, constancias, comoPagar, desdeEsteMes] = await Promise.all([
     origenDeLaPeticion(),
     constanciasDePago(payments),
@@ -315,10 +314,10 @@ export default async function PeriodoWorkspacePage({
   )
   const accionesDe = (s: (typeof statements)[number]) => (
     <AccionesEstado
+      periodId={periodId}
+      familyId={s.familyId}
       familia={s.family.name}
-      alEnviar={marcarEnvio.bind(null, periodId, s.familyId, true)}
-      estadoHref={`/estado/${periodId}/${s.familyId}`}
-      whatsappHref={enlaceWhatsApp(
+      mensajeHref={enlaceWhatsApp(
         mensajeEstadoDeCuenta({
           familia: s.family.name,
           periodo: period.label,
@@ -743,15 +742,15 @@ export default async function PeriodoWorkspacePage({
 
 /** Enviar por WhatsApp y abrir el estado de cuenta imprimible de una familia. */
 function AccionesEstado({
+  periodId,
+  familyId,
   familia,
-  estadoHref,
-  whatsappHref,
-  alEnviar,
+  mensajeHref,
 }: {
+  periodId: number
+  familyId: number
   familia: string
-  estadoHref: string
-  whatsappHref: string
-  alEnviar: () => Promise<void>
+  mensajeHref: string
 }) {
   const icono = cn(
     buttonVariants({ variant: "ghost", size: "icon-sm" }),
@@ -759,17 +758,19 @@ function AccionesEstado({
   )
   return (
     <div className="flex items-center justify-end gap-0.5">
-      <EnlaceDeEnvio
-        href={whatsappHref}
-        alEnviar={alEnviar}
+      <EnviarEstado
+        periodId={periodId}
+        familyId={familyId}
+        familia={familia}
+        mensajeHref={mensajeHref}
         aria-label={`Enviar el estado de cuenta de ${familia} por WhatsApp`}
         title="Enviar por WhatsApp"
         className={icono}
       >
         <IconoMensajeCobro />
-      </EnlaceDeEnvio>
+      </EnviarEstado>
       <Link
-        href={estadoHref}
+        href={`/estado/${periodId}/${familyId}`}
         aria-label={`Estado de cuenta de ${familia}`}
         title="Ver estado de cuenta imprimible"
         className={icono}

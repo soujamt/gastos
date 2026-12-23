@@ -22,6 +22,7 @@ import {
 } from "@workspace/ui/components/card"
 import { StatusDot } from "@workspace/ui/components/status-dot"
 import { cn } from "@workspace/ui/lib/utils"
+import { EnviarEstado } from "@/components/enviar-estado"
 import { leerComoPagar } from "@/lib/como-pagar"
 import { type DetalleDeDeuda, deudasPorMes, vieneDeAntes } from "@/lib/deudas"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
@@ -490,10 +491,12 @@ export default async function DashboardPage() {
                           {soles.format(Math.max(0, balance))}
                         </span>
                         {recordatorio ? (
-                          <a
-                            href={recordatorio}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                          <EnviarEstado
+                            periodId={latestPeriod.id}
+                            familyId={statement.familyId}
+                            familia={statement.family.name}
+                            mensajeHref={recordatorio}
+                            esRecordatorio
                             aria-label={`Recordar a ${statement.family.name} su saldo por WhatsApp`}
                             title="Recordar por WhatsApp"
                             className={cn(
@@ -505,7 +508,7 @@ export default async function DashboardPage() {
                             )}
                           >
                             <IconoMensajeCobro />
-                          </a>
+                          </EnviarEstado>
                         ) : (
                           <span
                             aria-hidden="true"

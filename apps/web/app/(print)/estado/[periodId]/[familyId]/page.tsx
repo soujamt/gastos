@@ -7,7 +7,7 @@ import {
 
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { marcarEnvio } from "@/app/(app)/periodos/envios"
-import { EnlaceDeEnvio } from "@/components/enlace-de-envio"
+import { EnviarEstado } from "@/components/enviar-estado"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
 import { cargarEstadoDeCuenta } from "@/lib/estado-de-cuenta"
 import { envioDe } from "@/lib/envios"
@@ -38,12 +38,11 @@ export default async function EstadoDeCuentaPage({
   const estado = await cargarEstadoDeCuenta(periodId, familyId)
   if (!estado) notFound()
 
-  // Administración puede mandarlo a la familia: enlace de solo lectura que se
-  // abre sin contraseña, solo o dentro de un mensaje de WhatsApp.
+  // Administración puede mandarlo a la familia: como imagen, o con un enlace de
+  // solo lectura que se abre sin contraseña.
   const enlace = isAdmin
     ? `${await origenDeLaPeticion()}${rutaEstadoPublico(periodId, familyId)}`
     : null
-  const alEnviar = marcarEnvio.bind(null, periodId, familyId, true)
   const cuenta = isAdmin
     ? await prisma.statement.findUnique({
         where: { periodId_familyId: { periodId, familyId } },
@@ -70,10 +69,15 @@ export default async function EstadoDeCuentaPage({
         <div className="flex flex-wrap items-center gap-2">
           {enlace ? (
             <>
-              <CopiarEnlace enlace={enlace} alCopiar={alEnviar} />
-              <EnlaceDeEnvio
-                alEnviar={alEnviar}
-                href={enlaceWhatsApp(
+              <CopiarEnlace
+                enlace={enlace}
+                alCopiar={marcarEnvio.bind(null, periodId, familyId, true)}
+              />
+              <EnviarEstado
+                periodId={periodId}
+                familyId={familyId}
+                familia={estado.family.name}
+                mensajeHref={enlaceWhatsApp(
                   mensajeEstadoDeCuenta({
                     familia: estado.family.name,
                     periodo: estado.period.label,
@@ -92,7 +96,7 @@ export default async function EstadoDeCuentaPage({
               >
                 <IconoMensajeCobro className="size-4" />
                 Enviar por WhatsApp
-              </EnlaceDeEnvio>
+              </EnviarEstado>
             </>
           ) : null}
           <PrintButton />

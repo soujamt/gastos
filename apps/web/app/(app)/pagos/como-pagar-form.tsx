@@ -9,7 +9,7 @@ import { celularLegible, type ComoPagar } from "@/lib/medios-de-pago"
 
 import { guardarComoPagar } from "./actions"
 
-/** A dónde pagan las familias. Va dentro de un diálogo: al guardar, lo cierra. */
+/** Cómo pagan las familias. Va dentro de un diálogo: al guardar, lo cierra. */
 export function ComoPagarForm({ initial }: { initial: ComoPagar | null }) {
   const [state, formAction, pending] = useActionState(
     guardarComoPagar,
@@ -53,8 +53,17 @@ export function ComoPagarForm({ initial }: { initial: ComoPagar | null }) {
           boxClassName="sm:col-span-2"
         />
       </div>
+      <label className="flex items-center gap-3 text-sm">
+        <input
+          type="checkbox"
+          name="efectivo"
+          defaultChecked={initial?.efectivo}
+          className="size-4 accent-primary"
+        />
+        <span className="font-medium">También en efectivo</span>
+      </label>
       <p className="text-xs leading-5 text-pretty text-muted-foreground">
-        Sale en los mensajes de WhatsApp y en el estado de cuenta de las
+        Sale en lo que envías por WhatsApp y en el estado de cuenta de las
         familias con saldo pendiente. Deja vacío lo que no uses.
       </p>
 

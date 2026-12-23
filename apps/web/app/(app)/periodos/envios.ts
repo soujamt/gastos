@@ -28,6 +28,7 @@ export async function marcarEnvio(
       ? { sentAt: new Date(), sentCharges: cuenta.chargesTotal }
       : { sentAt: null, sentCharges: null },
   })
+  revalidatePath("/")
   revalidatePath(`/periodos/${periodId}`)
   revalidatePath(`/estado/${periodId}/${familyId}`)
 }
