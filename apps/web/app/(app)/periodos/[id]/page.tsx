@@ -62,6 +62,7 @@ import {
   setPeriodStatus,
   updatePeriod,
 } from "../actions"
+import { BotonDeEstado } from "../boton-de-estado"
 import { PeriodForm } from "../period-form"
 import {
   ElectricityForm,
@@ -369,9 +370,13 @@ export default async function PeriodoWorkspacePage({
               isOpen ? PeriodStatus.CLOSED : PeriodStatus.OPEN
             )}
           >
-            <Button type="submit" variant="outline" size="sm">
+            <BotonDeEstado
+              variant="outline"
+              size="sm"
+              guardando={isOpen ? "Cerrando…" : "Reabriendo…"}
+            >
               {isOpen ? "Cerrar período" : "Reabrir período"}
-            </Button>
+            </BotonDeEstado>
           </form>
           {isOpen ? (
             <FormDialog

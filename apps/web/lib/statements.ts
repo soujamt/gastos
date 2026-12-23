@@ -106,6 +106,22 @@ async function syncNextCarriedDebt(
 }
 
 /**
+ * Para borrar un mes: lo que cobraba deja de deberse, así que el siguiente pasa
+ * a empezar con la deuda con que empezaba este.
+ */
+export async function soltarDelSiguiente(periodId: number) {
+  const statements = await prisma.statement.findMany({ where: { periodId } })
+  for (const st of statements) {
+    await syncNextCarriedDebt(
+      periodId,
+      st.familyId,
+      Number(st.balance),
+      Number(st.carriedDebt)
+    )
+  }
+}
+
+/**
  * Lleva el saldo de cada familia de un período como deuda anterior de otro y
  * recalcula sus estados de cuenta. Devuelve el saldo pendiente que se llevó.
  */

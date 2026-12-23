@@ -40,6 +40,7 @@ import {
   carryBalances,
   recomputeAllStatements,
   recomputeStatement,
+  soltarDelSiguiente,
 } from "@/lib/statements"
 
 export type FormState = { error?: string } | undefined
@@ -230,6 +231,7 @@ export async function deletePeriod(formData: FormData) {
   if (motivo) {
     await flash("error", `No se puede eliminar ${period.label}`, motivo)
   } else {
+    await soltarDelSiguiente(id)
     await prisma.period.delete({ where: { id } })
     await flash("success", "Período eliminado", period.label)
   }

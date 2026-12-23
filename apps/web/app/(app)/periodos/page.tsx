@@ -6,7 +6,6 @@ import {
   IconoReloj,
 } from "@workspace/ui/components/iconos"
 
-import { Button } from "@workspace/ui/components/button"
 import { EmptyState } from "@workspace/ui/components/empty-state"
 import { StatusDot } from "@workspace/ui/components/status-dot"
 import {
@@ -36,6 +35,7 @@ import {
   setPeriodStatus,
   updatePeriod,
 } from "./actions"
+import { BotonDeEstado } from "./boton-de-estado"
 import { PeriodForm } from "./period-form"
 import { requireAdminPage } from "@/lib/viewer"
 
@@ -123,8 +123,7 @@ export default async function PeriodosPage() {
         </>
       ) : (
         <form action={setPeriodStatus.bind(null, period.id, PeriodStatus.OPEN)}>
-          <Button
-            type="submit"
+          <BotonDeEstado
             variant="ghost"
             size="icon-sm"
             aria-label={`Reabrir ${period.label}`}
@@ -132,7 +131,7 @@ export default async function PeriodosPage() {
             className="text-muted-foreground"
           >
             <IconoCandadoAbierto />
-          </Button>
+          </BotonDeEstado>
         </form>
       )}
     </div>
