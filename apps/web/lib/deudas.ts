@@ -1,5 +1,7 @@
+import type { ChargeStatus } from "@/lib/generated/prisma/enums"
 import { prisma } from "@/lib/prisma"
 import { roundToStep } from "@/lib/prorrateo"
+import { statusFor } from "@/lib/statements"
 
 /** Menos de medio céntimo cuenta como cero. */
 const EPSILON = 0.005
@@ -18,25 +20,46 @@ export type DetalleDeDeuda = {
   sinMes: number
 }
 
-/** Un mes de la cuenta de una familia: lo que se le cobró y cómo cerró. */
+/** Un mes de la cuenta de una familia: con qué empezó, qué cobró y cómo cerró. */
 export type MesDeCuenta = {
   periodId: number
   mes: string
+  deudaAnterior: number
   cargos: number
+  /** Negativo si cerró a favor. */
   saldo: number
 }
 
+/** El saldo de un mes visto desde hoy, no como cerró. */
+export type SaldoDeHoy = {
+  /** Lo que falta pagar; negativo si el mes cerró a favor. */
+  saldo: number
+  /** Lo que cubrieron los pagos de los meses siguientes. */
+  pagadoDespues: number
+  /** De qué meses es lo que falta. */
+  deuda: DetalleDeDeuda
+  /** Lo que la familia debe hoy en total; si hay `corte`, solo lo de este mes. */
+  debeHoy: number
+  /** El último mes de la familia, si ya no es este. */
+  ultimoMes: string | null
+  /** El mes posterior cuya deuda se escribió a mano: no viene de este saldo. */
+  corte: { periodId: number; mes: string } | null
+}
+
 /**
- * De qué meses es un saldo. Cada pago cubre primero lo más antiguo, así que lo
- * que falta pagar son siempre los cargos más recientes: se recorre la cuenta
- * del último mes hacia atrás y cada mes responde hasta por lo que cobró.
+ * De qué meses es lo que se debe. Cada pago cubre primero lo más antiguo, así
+ * que lo que falta pagar son siempre los cargos más recientes: se recorre la
+ * cuenta del último mes hacia atrás y cada mes responde hasta por lo que cobró.
  *
- * `cuenta` va del mes más reciente al más antiguo, sin saltos.
+ * `cuenta` va del mes más reciente al más antiguo.
  */
-export function repartirDeuda(cuenta: MesDeCuenta[]): DetalleDeDeuda {
+export function repartirDeuda(
+  cuenta: MesDeCuenta[],
+  debe = cuenta[0]?.saldo ?? 0
+): DetalleDeDeuda {
   const meses: DeudaDeUnMes[] = []
   let sinMes = 0
-  let falta = Math.max(0, cuenta[0]?.saldo ?? 0)
+  let falta = Math.max(0, debe)
 
   for (const [i, { periodId, mes, cargos }] of cuenta.entries()) {
     if (falta <= EPSILON) break
@@ -56,49 +79,140 @@ export function repartirDeuda(cuenta: MesDeCuenta[]): DetalleDeDeuda {
 }
 
 /**
- * De qué meses es la deuda de cada familia al cierre de un período. Solo
- * incluye a quien debe en ese período.
+ * Cuánto falta pagar hoy del saldo con que cerró un mes. Los pagos de los meses
+ * siguientes cubren primero lo más antiguo: de lo que la familia debe hoy, a un
+ * mes le toca solo lo que no explican los cargos posteriores.
+ *
+ * Si la deuda de un mes posterior se escribió a mano, no se sabe qué pasó con
+ * este saldo y se deja como cerró: una deuda que no pasó no está pagada. Null
+ * si la familia no tiene cuenta en ese mes.
  */
-export async function deudasPorMes(
-  familyIds: number[],
-  hasta: { year: number; month: number }
-): Promise<Map<number, DetalleDeDeuda>> {
-  const deudas = new Map<number, DetalleDeDeuda>()
-  if (familyIds.length === 0) return deudas
+export function saldoDeHoy(
+  cuenta: MesDeCuenta[],
+  periodId: number
+): SaldoDeHoy | null {
+  const i = cuenta.findIndex((m) => m.periodId === periodId)
+  const mes = cuenta[i]
+  if (!mes) return null
 
-  const periodos = await prisma.period.findMany({
-    where: {
-      OR: [
-        { year: { lt: hasta.year } },
-        { year: hasta.year, month: { lte: hasta.month } },
-      ],
-    },
-    orderBy: [{ year: "desc" }, { month: "desc" }],
+  const despues = cuenta.slice(0, i)
+  // De los que no empezaron con el saldo del mes previo, el más cercano a este.
+  const corte = despues
+    .filter(
+      (m, j) =>
+        Math.abs(m.deudaAnterior - (cuenta[j + 1]?.saldo ?? 0)) > EPSILON
+    )
+    .at(-1)
+
+  let saldo = mes.saldo
+  if (saldo > EPSILON && !corte) {
+    const quedaDe = despues.reduce(
+      (debe, m) => Math.max(0, debe - roundToStep(m.cargos)),
+      Math.max(0, cuenta[0]?.saldo ?? 0)
+    )
+    saldo = Math.min(saldo, quedaDe)
+  }
+
+  return {
+    saldo,
+    pagadoDespues: mes.saldo - saldo,
+    deuda: repartirDeuda(cuenta.slice(i), saldo),
+    debeHoy: corte ? saldo : (cuenta[0]?.saldo ?? 0),
+    ultimoMes: i > 0 ? (cuenta[0]?.mes ?? null) : null,
+    corte: corte ? { periodId: corte.periodId, mes: corte.mes } : null,
+  }
+}
+
+/**
+ * La cuenta de cada familia, del mes más reciente al más antiguo. Sin
+ * `familyIds`, la de todas.
+ */
+export async function leerCuentas(
+  familyIds?: number[]
+): Promise<Map<number, MesDeCuenta[]>> {
+  const estados = await prisma.statement.findMany({
+    where: { familyId: { in: familyIds } },
+    orderBy: [{ period: { year: "desc" } }, { period: { month: "desc" } }],
     select: {
-      id: true,
-      label: true,
-      statements: {
-        where: { familyId: { in: familyIds } },
-        select: { familyId: true, chargesTotal: true, balance: true },
-      },
+      familyId: true,
+      periodId: true,
+      carriedDebt: true,
+      chargesTotal: true,
+      balance: true,
+      period: { select: { label: true } },
     },
   })
 
-  for (const familyId of familyIds) {
-    const cuenta = periodos.map((periodo): MesDeCuenta => {
-      const estado = periodo.statements.find((s) => s.familyId === familyId)
-      return {
-        periodId: periodo.id,
-        mes: periodo.label,
-        cargos: Number(estado?.chargesTotal ?? 0),
-        saldo: Number(estado?.balance ?? 0),
-      }
+  const cuentas = new Map<number, MesDeCuenta[]>()
+  for (const e of estados) {
+    const cuenta = cuentas.get(e.familyId) ?? []
+    cuenta.push({
+      periodId: e.periodId,
+      mes: e.period.label,
+      deudaAnterior: Number(e.carriedDebt),
+      cargos: Number(e.chargesTotal),
+      saldo: Number(e.balance),
     })
-    if ((cuenta[0]?.saldo ?? 0) > EPSILON) {
-      deudas.set(familyId, repartirDeuda(cuenta))
+    cuentas.set(e.familyId, cuenta)
+  }
+  return cuentas
+}
+
+/** Los montos de un estado de cuenta, como números o como Decimal de Prisma. */
+type Estado = {
+  periodId: number
+  familyId: number
+  paymentsTotal: unknown
+  balance: unknown
+  status: ChargeStatus
+}
+
+/**
+ * Estados de cuenta con lo que falta pagar hoy en vez de cómo cerraron: un mes
+ * que se pagó después ya no figura como deuda.
+ */
+export function vistosDesdeHoy<E extends Estado>(
+  estados: E[],
+  cuentas: Map<number, MesDeCuenta[]>
+) {
+  return estados.map((estado) => {
+    const hoy = saldoDeHoy(cuentas.get(estado.familyId) ?? [], estado.periodId)
+    const balance = hoy?.saldo ?? Number(estado.balance)
+    const pagadoDespues = hoy?.pagadoDespues ?? 0
+    return {
+      ...(estado as Omit<E, "balance" | "status">),
+      balance,
+      pagadoDespues,
+      debeHoy: hoy?.debeHoy ?? balance,
+      ultimoMes: hoy?.ultimoMes ?? null,
+      status: statusFor(balance, Number(estado.paymentsTotal) + pagadoDespues),
     }
+  })
+}
+
+/** De qué meses es la deuda de cada familia en un mes. Solo incluye a quien debe. */
+export async function deudasPorMes(
+  familyIds: number[],
+  { id }: { id: number }
+): Promise<Map<number, DetalleDeDeuda>> {
+  const deudas = new Map<number, DetalleDeDeuda>()
+  for (const [familyId, cuenta] of await leerCuentas(familyIds)) {
+    const hoy = saldoDeHoy(cuenta, id)
+    if (hoy && hoy.saldo > EPSILON) deudas.set(familyId, hoy.deuda)
   }
   return deudas
+}
+
+/**
+ * Lo que una familia debe hoy, después de cambiar algo en un mes, y el mes
+ * donde se detuvo ese cambio si su deuda se escribió a mano.
+ */
+export async function deudaTrasCambiar(periodId: number, familyId: number) {
+  const cuenta = (await leerCuentas([familyId])).get(familyId) ?? []
+  return {
+    debe: cuenta[0]?.saldo ?? 0,
+    corte: saldoDeHoy(cuenta, periodId)?.corte ?? null,
+  }
 }
 
 /** Si la deuda trae algo de antes del mes indicado. */
@@ -108,7 +222,7 @@ export function vieneDeAntes(deuda: DetalleDeDeuda, periodId: number) {
 
 /**
  * Familias cuya deuda anterior ya no es el saldo con que quedó el mes previo,
- * por un pago tardío o porque se escribió a mano.
+ * porque se escribió a mano o el previo cambió sin que nadie la actualizara.
  */
 export function deudasQueNoCuadran(
   familias: { id: number; name: string }[],

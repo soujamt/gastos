@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { leerCuentas, vistosDesdeHoy } from "@/lib/deudas"
 import { ServiceType } from "@/lib/generated/prisma/enums"
 import { monthLabels } from "@/lib/labels"
 import { prisma } from "@/lib/prisma"
@@ -24,6 +25,7 @@ import { getViewer } from "@/lib/viewer"
 import { ChargeStatusDot } from "../_components/charge-status"
 import { FilterChips } from "../_components/filter-chips"
 import { PageHeader } from "../_components/page-header"
+import { PagadoDespues } from "../_components/pagado-despues"
 import { BarChart, type ChartSeries } from "./bar-chart"
 
 const soles = new Intl.NumberFormat("es-PE", {
@@ -209,17 +211,19 @@ export default async function ReportesPage({
   // El último mes del año elegido; se compara con el mes anterior aunque sea
   // de otro año (enero contra diciembre).
   const latest = periodsOfYear[periodsOfYear.length - 1]
-  const latestStatements = [
-    ...(latest?.statements ?? []).filter((st) =>
+  // Con lo que falta hoy: el saldo de un año pasado se paga en el siguiente.
+  const latestStatements = vistosDesdeHoy(
+    (latest?.statements ?? []).filter((st) =>
       visibleFamilyIds.has(st.familyId)
     ),
-  ].sort(
+    await leerCuentas([...visibleFamilyIds])
+  ).sort(
     (a, b) =>
       a.family.order - b.family.order ||
       a.family.name.localeCompare(b.family.name)
   )
   const pending = latestStatements.reduce(
-    (sum, st) => sum + Math.max(0, Number(st.balance)),
+    (sum, st) => sum + Math.max(0, st.balance),
     0
   )
   // Nota: no se compara "cobrado" contra "cargos" como tasa de cobranza porque
@@ -263,7 +267,11 @@ export default async function ReportesPage({
     return { value: `${Math.abs(pct).toFixed(1)}%`, direction, diff }
   }
 
-  const pendingVar = variation(pending, previousPending, "pen")
+  // Lo que falta hoy de un año pasado no se compara con cómo cerró otro mes.
+  const esElUltimo = latest === periods[periods.length - 1]
+  const pendingVar = esElUltimo
+    ? variation(pending, previousPending, "pen")
+    : null
   const kwhVar = variation(lastKwh, previousKwh, "kwh")
 
   const kpis = [
@@ -283,7 +291,11 @@ export default async function ReportesPage({
       label: `Pendiente · ${latest?.label ?? "—"}`,
       value: soles.format(pending),
       icon: IconoReloj,
-      hint: previous ? `vs ${previous.label}` : undefined,
+      hint: !esElUltimo
+        ? "Lo que falta pagar hoy"
+        : previous
+          ? `vs ${previous.label}`
+          : undefined,
       // Que suba lo pendiente es una mala señal.
       delta: pendingVar
         ? {
@@ -464,10 +476,14 @@ export default async function ReportesPage({
                     {soles.format(Number(st.carriedDebt))}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {soles.format(Number(st.paymentsTotal))}
+                    {soles.format(Number(st.paymentsTotal) + st.pagadoDespues)}
+                    <PagadoDespues
+                      monto={st.pagadoDespues}
+                      className="text-xs text-muted-foreground"
+                    />
                   </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">
-                    {soles.format(Number(st.balance))}
+                    {soles.format(st.balance)}
                   </TableCell>
                   <TableCell>
                     <ChargeStatusDot status={st.status} />

@@ -47,7 +47,6 @@ export default async function EstadoDeCuentaPage({
     ? await prisma.statement.findUnique({
         where: { periodId_familyId: { periodId, familyId } },
         select: {
-          balance: true,
           chargesTotal: true,
           sentAt: true,
           sentCharges: true,
@@ -84,7 +83,9 @@ export default async function EstadoDeCuentaPage({
                     cargos: estado.chargesTotal,
                     deudaAnterior: estado.carriedDebt,
                     pagado: estado.paymentsTotal,
+                    pagadoDespues: estado.pagadoDespues,
                     saldo: estado.balance,
+                    esElUltimoMes: estado.esElUltimoMes,
                     pago: {
                       limite: estado.period.dueDate,
                       comoPagar: estado.comoPagar,
@@ -103,7 +104,7 @@ export default async function EstadoDeCuentaPage({
         </div>
         {cuenta ? (
           <MarcaDeEnvio
-            cuenta={cuenta}
+            cuenta={{ ...cuenta, balance: estado.balance }}
             alMarcar={marcarEnvio.bind(null, periodId, familyId)}
           />
         ) : null}

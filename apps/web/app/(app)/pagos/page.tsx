@@ -13,6 +13,7 @@ import {
 } from "@workspace/ui/components/table"
 import { leerComoPagar } from "@/lib/como-pagar"
 import { constanciasDePago } from "@/lib/constancias"
+import { leerCuentas, vistosDesdeHoy } from "@/lib/deudas"
 import { paymentMethodLabels } from "@/lib/labels"
 import { familiasQuePagan, pagoInicial } from "@/lib/pagos"
 import { prisma } from "@/lib/prisma"
@@ -64,7 +65,7 @@ export default async function PagosPage() {
 
   // Solo quien administra corrige pagos y envía constancias.
   const periodIds = [...new Set(payments.map((p) => p.periodId))]
-  const [familias, cuentas, constancias, comoPagar] = isAdmin
+  const [familias, cierres, cuentas, constancias, comoPagar] = isAdmin
     ? await Promise.all([
         prisma.family.findMany({
           where: { active: true },
@@ -75,17 +76,19 @@ export default async function PagosPage() {
           where: { periodId: { in: periodIds } },
           include: { family: { select: { name: true } } },
         }),
+        leerCuentas(),
         constanciasDePago(payments),
         leerComoPagar(),
       ])
-    : [[], [], new Map<number, string>(), null]
-  // Cada pago se corrige contra lo que se debía en su mes.
+    : [[], [], new Map<number, never>(), new Map<number, string>(), null]
+  // Cada pago se corrige contra lo que falta hoy de su mes.
+  const estados = vistosDesdeHoy(cierres, cuentas)
   const quienesPagan = new Map(
     periodIds.map((id) => [
       id,
       familiasQuePagan(
         familias,
-        cuentas.filter((c) => c.periodId === id)
+        estados.filter((e) => e.periodId === id)
       ),
     ])
   )

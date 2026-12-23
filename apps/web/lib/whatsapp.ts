@@ -68,7 +68,12 @@ export function mensajeEstadoDeCuenta(datos: {
   cargos: number
   deudaAnterior: number
   pagado: number
+  /** Lo que cubrieron los pagos de los meses siguientes. */
+  pagadoDespues: number
+  /** Lo que falta pagar hoy. */
   saldo: number
+  /** Si es el último mes de la familia: su saldo es todo lo que debe. */
+  esElUltimoMes: boolean
   pago: Pago
   enlace: string
 }): string {
@@ -82,6 +87,9 @@ export function mensajeEstadoDeCuenta(datos: {
     if (datos.pagado > EPSILON) {
       lineas.push(`Pagos recibidos: ${soles.format(datos.pagado)}`)
     }
+    if (datos.pagadoDespues > EPSILON) {
+      lineas.push(`Pagado después: ${soles.format(datos.pagadoDespues)}`)
+    }
     lineas.push(`*Saldo a pagar: ${soles.format(datos.saldo)}*`)
     lineas.push(...lineasDePago(datos.pago))
   } else if (datos.saldo < -EPSILON) {
@@ -90,7 +98,9 @@ export function mensajeEstadoDeCuenta(datos: {
     )
   } else {
     lineas.push(
-      `Su estado de cuenta de ${datos.periodo} está al día: no tienen saldo pendiente. ¡Gracias!`
+      datos.esElUltimoMes
+        ? `Su estado de cuenta de ${datos.periodo} está al día: no tienen saldo pendiente. ¡Gracias!`
+        : `Su estado de cuenta de ${datos.periodo} ya está pagado. ¡Gracias!`
     )
   }
   lineas.push("", "Pueden ver el detalle aquí:", datos.enlace)

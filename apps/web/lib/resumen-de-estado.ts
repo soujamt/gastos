@@ -69,6 +69,7 @@ export function resumenDeEstado(estado: EstadoDeCuenta): ResumenDeEstado {
 function encabezado({
   balance,
   period,
+  esElUltimoMes,
 }: EstadoDeCuenta): Pick<ResumenDeEstado, "titulo" | "monto" | "nota"> {
   if (balance > EPSILON) {
     return {
@@ -84,15 +85,29 @@ function encabezado({
       nota: "No tienen nada que pagar",
     }
   }
-  return {
-    titulo: "Están al día",
-    monto: null,
-    nota: "No tienen saldo pendiente. ¡Gracias!",
-  }
+  // De un mes anterior solo se sabe que está pagado: puede que deban otro.
+  return esElUltimoMes
+    ? {
+        titulo: "Están al día",
+        monto: null,
+        nota: "No tienen saldo pendiente. ¡Gracias!",
+      }
+    : {
+        titulo: "Mes pagado",
+        monto: null,
+        nota: "No deben nada de este mes. ¡Gracias!",
+      }
 }
 
 function filasDe(estado: EstadoDeCuenta): ResumenDeEstado["filas"] {
-  const { charges, carriedDebt, chargesTotal, paymentsTotal, balance } = estado
+  const {
+    charges,
+    carriedDebt,
+    chargesTotal,
+    paymentsTotal,
+    pagadoDespues,
+    balance,
+  } = estado
   const filas = charges
     .filter((c) => Number(c.amount) > EPSILON)
     .map((c) => ({
@@ -121,8 +136,16 @@ function filasDe(estado: EstadoDeCuenta): ResumenDeEstado["filas"] {
       monto: resta(paymentsTotal),
     })
   }
+  if (pagadoDespues > EPSILON) {
+    filas.push({
+      nombre: "Pagado después",
+      nota: null,
+      monto: resta(pagadoDespues),
+    })
+  }
   // El saldo se cobra en soles enteros. Sin esta fila, quien sume no llegaría.
-  const redondeo = balance - (carriedDebt + chargesTotal - paymentsTotal)
+  const redondeo =
+    balance - (carriedDebt + chargesTotal - paymentsTotal - pagadoDespues)
   if (Math.abs(redondeo) > EPSILON) {
     filas.push({
       nombre: "Redondeo",
@@ -139,8 +162,14 @@ const resta = (monto: number) => `− ${soles.format(monto)}`
  * "noviembre", "oct y nov" o "3 meses". Si ya hubo pagos no se dice: cubren
  * primero lo más antiguo, y lo que falta ya no es toda la deuda anterior.
  */
-function mesesDeAntes({ deuda, period, paymentsTotal }: EstadoDeCuenta) {
-  if (!deuda || deuda.sinMes > 0 || paymentsTotal > EPSILON) return null
+function mesesDeAntes({
+  deuda,
+  period,
+  paymentsTotal,
+  pagadoDespues,
+}: EstadoDeCuenta) {
+  if (!deuda || deuda.sinMes > 0) return null
+  if (paymentsTotal + pagadoDespues > EPSILON) return null
   const meses = deuda.meses
     .filter((m) => m.periodId !== period.id)
     .map((m) => m.mes.replace(/ \d{4}$/, "").toLowerCase())

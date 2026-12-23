@@ -12,8 +12,11 @@ import { useFormulario } from "@/hooks/use-formulario"
 import { hoyEnLima } from "@/lib/fechas"
 import { PaymentMethod } from "@/lib/generated/prisma/enums"
 import { paymentMethodLabels } from "@/lib/labels"
-import type { FamiliaQuePaga, PagoInicial } from "@/lib/pagos"
-import { roundToStep } from "@/lib/prorrateo"
+import {
+  type FamiliaQuePaga,
+  type PagoInicial,
+  saldosConElPago,
+} from "@/lib/pagos"
 
 import type { addPayment, PaymentState } from "../actions"
 
@@ -83,14 +86,8 @@ export function PaymentForm({
         />
         <SaldoConElPago
           familia={familia}
-          // Al corregir un pago, su monto vuelve a la cuenta de esa familia.
-          devuelto={
-            initial && familia?.id === initial.familyId
-              ? Number(initial.amount)
-              : 0
-          }
           monto={Number(amount) || 0}
-          corrigiendo={Boolean(initial)}
+          corrige={initial}
           onPagoTodo={(saldo) => setAmount(String(saldo))}
         />
         <FloatingInput
@@ -154,21 +151,21 @@ export function PaymentForm({
  */
 function SaldoConElPago({
   familia,
-  devuelto,
   monto,
-  corrigiendo,
+  corrige,
   onPagoTodo,
 }: {
   familia?: FamiliaQuePaga
-  devuelto: number
   monto: number
-  corrigiendo: boolean
+  corrige?: PagoInicial
   onPagoTodo: (saldo: number) => void
 }) {
-  // Se redondea al final, igual que el saldo que guarda la app.
-  const debia = (familia?.debe ?? 0) + devuelto
-  const saldo = roundToStep(debia)
-  const quedara = roundToStep(debia - monto)
+  const { sin: saldo, con: quedara } = familia
+    ? saldosConElPago(familia, monto, corrige)
+    : { sin: 0, con: 0 }
+  // En un mes anterior se habla solo de ese mes: puede que deba los siguientes.
+  const soloEsteMes = Boolean(familia?.hayOtroMes) && !corrige
+  const deEsteMes = soloEsteMes ? " de este mes" : ""
 
   return (
     <div className="flex min-h-14 items-center justify-between gap-3 rounded-lg bg-muted/55 px-3.5 py-2 text-sm sm:col-span-2">
@@ -179,18 +176,24 @@ function SaldoConElPago({
           <>
             <span className="font-medium text-foreground tabular-nums">
               {saldo > 0
-                ? `${corrigiendo ? "Sin este pago debe" : "Debe"} ${soles.format(saldo)}`
-                : saldo < 0
-                  ? `Tiene ${soles.format(-saldo)} a favor`
-                  : "Está al día"}
+                ? `${corrige ? "Sin este pago debe" : "Debe"} ${soles.format(saldo)}${deEsteMes}`
+                : soloEsteMes
+                  ? "Este mes ya está pagado"
+                  : saldo < 0
+                    ? `Tiene ${soles.format(-saldo)} a favor`
+                    : "Está al día"}
             </span>
             {monto > 0 ? (
               <span className="block text-xs tabular-nums">
                 {quedara > 0
-                  ? `Quedará debiendo ${soles.format(quedara)}`
-                  : quedara < 0
-                    ? `Quedará con ${soles.format(-quedara)} a favor`
-                    : "Quedará al día"}
+                  ? `Quedará debiendo ${soles.format(quedara)}${deEsteMes}`
+                  : soloEsteMes
+                    ? quedara < 0
+                      ? `Sobran ${soles.format(Math.min(monto, -quedara))} para los meses siguientes`
+                      : "Este mes quedará pagado"
+                    : quedara < 0
+                      ? `Quedará con ${soles.format(-quedara)} a favor`
+                      : "Quedará al día"}
               </span>
             ) : null}
           </>

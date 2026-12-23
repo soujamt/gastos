@@ -28,7 +28,7 @@ import {
 import { type Adelanto, adelantoDe, mesesDesde } from "@/lib/adelanto"
 import { leerComoPagar } from "@/lib/como-pagar"
 import { constanciasDePago } from "@/lib/constancias"
-import { deudasQueNoCuadran } from "@/lib/deudas"
+import { deudasQueNoCuadran, leerCuentas, vistosDesdeHoy } from "@/lib/deudas"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
 import { envioDe } from "@/lib/envios"
 import { diaDeCalendario, ZONA_HORARIA } from "@/lib/fechas"
@@ -50,6 +50,7 @@ import { AccionesPago } from "../../_components/acciones-pago"
 import { ChargeStatusDot } from "../../_components/charge-status"
 import { FormDialog } from "../../_components/form-dialog"
 import { MobileList, MobileListItem } from "../../_components/mobile-list"
+import { PagadoDespues } from "../../_components/pagado-despues"
 import {
   addPayment,
   carryForwardDebt,
@@ -124,7 +125,7 @@ export default async function PeriodoWorkspacePage({
   const period = await prisma.period.findUnique({ where: { id: periodId } })
   if (!period) notFound()
 
-  const [service, otherServices, families, statements, payments] =
+  const [service, otherServices, families, cierres, cuentas, payments] =
     await Promise.all([
       prisma.service.findFirst({
         where: { type: ServiceType.METERED, active: true },
@@ -144,12 +145,16 @@ export default async function PeriodoWorkspacePage({
         where: { periodId },
         include: { family: { select: { name: true, order: true } } },
       }),
+      leerCuentas(),
       prisma.payment.findMany({
         where: { periodId },
         include: { family: { select: { name: true } } },
         orderBy: { paidAt: "desc" },
       }),
     ])
+
+  // Los saldos, como están hoy: un mes que se pagó después ya no se debe.
+  const statements = vistosDesdeHoy(cierres, cuentas)
 
   // Cargos de servicios no medidos (agua, otros) ya registrados
   const otherCharges = await prisma.charge.findMany({
@@ -262,8 +267,8 @@ export default async function PeriodoWorkspacePage({
       acc.porCobrar += roundToStep(
         Number(s.carriedDebt) + Number(s.chargesTotal)
       )
-      acc.pagado += Number(s.paymentsTotal)
-      acc.pendiente += Number(s.balance)
+      acc.pagado += Number(s.paymentsTotal) + s.pagadoDespues
+      acc.pendiente += s.balance
       return acc
     },
     { porCobrar: 0, pagado: 0, pendiente: 0 }
@@ -324,7 +329,9 @@ export default async function PeriodoWorkspacePage({
           cargos: Number(s.chargesTotal),
           deudaAnterior: Number(s.carriedDebt),
           pagado: Number(s.paymentsTotal),
-          saldo: Number(s.balance),
+          pagadoDespues: s.pagadoDespues,
+          saldo: s.balance,
+          esElUltimoMes: !s.ultimoMes,
           pago: { limite: period.dueDate, comoPagar },
           enlace: `${origen}${rutaEstadoPublico(periodId, s.familyId)}`,
         })
@@ -543,6 +550,7 @@ export default async function PeriodoWorkspacePage({
                     {statements.map((s) => {
                       const total =
                         Number(s.chargesTotal) + Number(s.carriedDebt)
+                      const pagado = Number(s.paymentsTotal) + s.pagadoDespues
                       return (
                         <MobileListItem
                           key={s.id}
@@ -550,12 +558,13 @@ export default async function PeriodoWorkspacePage({
                           title={s.family.name}
                           meta={
                             <>
-                              Pagó {soles.format(Number(s.paymentsTotal))} de{" "}
+                              Pagó {soles.format(pagado)} de{" "}
                               {soles.format(total)}
+                              <PagadoDespues monto={s.pagadoDespues} />
                               <EstadoDeEnvio cuenta={s} />
                             </>
                           }
-                          value={soles.format(Number(s.balance))}
+                          value={soles.format(s.balance)}
                           valueMeta={
                             <ChargeStatusDot
                               status={s.status}
@@ -608,10 +617,16 @@ export default async function PeriodoWorkspacePage({
                                 {soles.format(cargos + deuda)}
                               </TableCell>
                               <TableCell className="text-right text-emerald-600 tabular-nums dark:text-emerald-400">
-                                {soles.format(Number(s.paymentsTotal))}
+                                {soles.format(
+                                  Number(s.paymentsTotal) + s.pagadoDespues
+                                )}
+                                <PagadoDespues
+                                  monto={s.pagadoDespues}
+                                  className="text-xs text-muted-foreground"
+                                />
                               </TableCell>
                               <TableCell className="text-right font-medium tabular-nums">
-                                {soles.format(Number(s.balance))}
+                                {soles.format(s.balance)}
                               </TableCell>
                               <TableCell>
                                 <ChargeStatusDot status={s.status} />
@@ -630,6 +645,9 @@ export default async function PeriodoWorkspacePage({
                   <p className="text-xs text-muted-foreground">
                     El saldo se cobra redondeado a soles enteros; puede diferir
                     unos céntimos del total exacto por el redondeo.
+                    {statements.some((s) => s.pagadoDespues > 0)
+                      ? " Lo pagado después se anotó en los meses siguientes: cada pago cubre primero lo más antiguo."
+                      : null}
                   </p>
                   <form
                     action={carryForwardDebt.bind(null, periodId)}
