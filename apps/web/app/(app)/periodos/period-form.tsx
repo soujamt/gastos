@@ -1,6 +1,5 @@
 "use client"
 
-import { useActionState } from "react"
 import Link from "next/link"
 
 import { Button, buttonVariants } from "@workspace/ui/components/button"
@@ -10,6 +9,7 @@ import {
   FloatingInput,
   FloatingSelect,
 } from "@workspace/ui/components/floating-field"
+import { useFormulario } from "@/hooks/use-formulario"
 import { mesEnLima } from "@/lib/fechas"
 import { PeriodStatus } from "@/lib/generated/prisma/enums"
 import { monthLabels, periodStatusLabels } from "@/lib/labels"
@@ -49,12 +49,12 @@ export function PeriodForm({
   /** Al crear: lo que se traerá del último período (null si no hay ninguno). */
   carryOver?: CarryOverPreview | null
 }) {
-  const [state, formAction, pending] = useActionState(action, undefined)
+  const [state, formulario, pending] = useFormulario(action, undefined)
   // El mes en curso en Lima: el mismo en el servidor (UTC) y en el navegador.
   const now = mesEnLima()
 
   const form = (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form {...formulario} className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-4">
         <FloatingSelect
           id="month"

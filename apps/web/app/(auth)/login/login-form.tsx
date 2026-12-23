@@ -1,6 +1,5 @@
 "use client"
 
-import { useActionState } from "react"
 import { Button } from "@workspace/ui/components/button"
 import {
   FloatingInput,
@@ -11,11 +10,12 @@ import {
   IconoCorreo,
   IconoFlechaDerecha,
 } from "@workspace/ui/components/iconos"
+import { useFormulario } from "@/hooks/use-formulario"
 
 import { login } from "../actions"
 
 export function LoginForm() {
-  const [error, formAction, pending] = useActionState(login, undefined)
+  const [error, formulario, pending] = useFormulario(login, undefined)
 
   return (
     <div className="relative w-full max-w-md">
@@ -40,7 +40,7 @@ export function LoginForm() {
           Usa tus credenciales para continuar al panel de administración.
         </p>
 
-        <form action={formAction} className="mt-7 flex flex-col gap-4">
+        <form {...formulario} className="mt-7 flex flex-col gap-4">
           <FloatingInput
             id="email"
             name="email"

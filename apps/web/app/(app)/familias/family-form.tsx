@@ -1,12 +1,12 @@
 "use client"
 
-import { useActionState } from "react"
 import Link from "next/link"
 
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { DialogClose } from "@workspace/ui/components/dialog"
 import { FloatingInput } from "@workspace/ui/components/floating-field"
+import { useFormulario } from "@/hooks/use-formulario"
 
 import type { FormState } from "./actions"
 
@@ -28,10 +28,10 @@ export function FamilyForm({
   submitLabel: string
   modal?: boolean
 }) {
-  const [state, formAction, pending] = useActionState(action, undefined)
+  const [state, formulario, pending] = useFormulario(action, undefined)
 
   const form = (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form {...formulario} className="flex flex-col gap-5">
       <FloatingInput
         id="name"
         name="name"

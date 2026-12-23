@@ -1,17 +1,18 @@
 "use client"
 
-import { useActionState, useEffect, useRef } from "react"
+import { useEffect, useRef } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { DialogClose } from "@workspace/ui/components/dialog"
 import { FloatingInput } from "@workspace/ui/components/floating-field"
+import { useFormulario } from "@/hooks/use-formulario"
 import { celularLegible, type ComoPagar } from "@/lib/medios-de-pago"
 
 import { guardarComoPagar } from "./actions"
 
 /** Cómo pagan las familias. Va dentro de un diálogo: al guardar, lo cierra. */
 export function ComoPagarForm({ initial }: { initial: ComoPagar | null }) {
-  const [state, formAction, pending] = useActionState(
+  const [state, formulario, pending] = useFormulario(
     guardarComoPagar,
     undefined
   )
@@ -22,7 +23,7 @@ export function ComoPagarForm({ initial }: { initial: ComoPagar | null }) {
   }, [state])
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form {...formulario} className="flex flex-col gap-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FloatingInput
           id="yape"

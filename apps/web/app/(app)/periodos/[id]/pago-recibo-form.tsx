@@ -1,10 +1,11 @@
 "use client"
 
-import { useActionState, useEffect, useRef } from "react"
+import { useEffect, useRef } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { DialogClose } from "@workspace/ui/components/dialog"
 import { FloatingInput } from "@workspace/ui/components/floating-field"
+import { useFormulario } from "@/hooks/use-formulario"
 import { hoyEnLima } from "@/lib/fechas"
 
 import { anotarPagoDelRecibo } from "../pago-recibo"
@@ -18,7 +19,7 @@ export function PagoReciboForm({
   /** "AAAA-MM-DD", o vacío si falta pagarlo. */
   pagadoEl: string
 }) {
-  const [state, formAction, pending] = useActionState(
+  const [state, formulario, pending] = useFormulario(
     anotarPagoDelRecibo.bind(null, billId),
     undefined
   )
@@ -29,7 +30,7 @@ export function PagoReciboForm({
   }, [state])
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form {...formulario} className="flex flex-col gap-5">
       <FloatingInput
         id="recibo-pagado"
         name="paidAt"
@@ -51,19 +52,6 @@ export function PagoReciboForm({
       ) : null}
 
       <div className="flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:justify-end">
-        {pagadoEl ? (
-          <Button
-            type="submit"
-            name="quitar"
-            value="1"
-            formNoValidate
-            variant="ghost"
-            disabled={pending}
-            className="text-destructive sm:mr-auto"
-          >
-            Quitar el pago
-          </Button>
-        ) : null}
         <DialogClose
           ref={closeRef}
           render={<Button type="button" variant="outline" />}
@@ -73,6 +61,20 @@ export function PagoReciboForm({
         <Button type="submit" disabled={pending}>
           {pending ? "Guardando…" : "Guardar"}
         </Button>
+        {/* Enter usa el primer botón de envío: tiene que ser Guardar, no este. */}
+        {pagadoEl ? (
+          <Button
+            type="submit"
+            name="quitar"
+            value="1"
+            formNoValidate
+            variant="ghost"
+            disabled={pending}
+            className="order-first text-destructive sm:mr-auto"
+          >
+            Quitar el pago
+          </Button>
+        ) : null}
       </div>
     </form>
   )

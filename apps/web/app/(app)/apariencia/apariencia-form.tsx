@@ -1,11 +1,6 @@
 "use client"
 
-import {
-  useActionState,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { useTheme } from "next-themes"
 
 import {
@@ -17,6 +12,7 @@ import {
 import { Input } from "@workspace/ui/components/input"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { useFormulario } from "@/hooks/use-formulario"
 import {
   COLORES,
   PATRON_HEX,
@@ -464,7 +460,7 @@ export function AparienciaForm({
   const [ultimoLibre, setUltimoLibre] = useState(
     esColorLibre(colorGuardado) ? colorGuardado : COLOR_LIBRE_INICIAL
   )
-  const [state, formAction, enviando] = useActionState(
+  const [state, formulario, enviando] = useFormulario(
     guardarColorSistema,
     undefined
   )
@@ -489,7 +485,7 @@ export function AparienciaForm({
   const queEs = paleta.tema ? "tema" : "color"
 
   return (
-    <form action={formAction} className="flex flex-col">
+    <form {...formulario} className="flex flex-col">
       <div className="flex flex-col divide-y [&>*]:py-8 [&>*:first-child]:pt-0">
         <ModoDeColor paleta={paleta} />
 

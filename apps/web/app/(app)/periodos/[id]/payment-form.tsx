@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { DialogClose } from "@workspace/ui/components/dialog"
@@ -8,6 +8,7 @@ import {
   FloatingInput,
   FloatingSelect,
 } from "@workspace/ui/components/floating-field"
+import { useFormulario } from "@/hooks/use-formulario"
 import { hoyEnLima } from "@/lib/fechas"
 import { PaymentMethod } from "@/lib/generated/prisma/enums"
 import { paymentMethodLabels } from "@/lib/labels"
@@ -37,7 +38,7 @@ export function PaymentForm({
   initial?: PagoInicial
   submitLabel?: string
 }) {
-  const [state, formAction, pending] = useActionState(action, undefined)
+  const [state, formulario, pending] = useFormulario(action, undefined)
   const closeRef = useRef<HTMLButtonElement>(null)
   const [familyId, setFamilyId] = useState(
     initial ? String(initial.familyId) : ""
@@ -51,7 +52,7 @@ export function PaymentForm({
   const familia = families.find((f) => String(f.id) === familyId)
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form {...formulario} className="flex flex-col gap-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FloatingSelect
           id="familyId"
