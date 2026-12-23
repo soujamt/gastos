@@ -1,7 +1,12 @@
 import Link from "next/link"
-import { IconoLecturas, IconoServicios } from "@workspace/ui/components/iconos"
+import {
+  IconoFoto,
+  IconoLecturas,
+  IconoServicios,
+} from "@workspace/ui/components/iconos"
 
 import { Avatar } from "@workspace/ui/components/avatar"
+import { buttonVariants } from "@workspace/ui/components/button"
 import { EmptyState } from "@workspace/ui/components/empty-state"
 import { Stat } from "@workspace/ui/components/stat"
 import {
@@ -12,6 +17,14 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { cn } from "@workspace/ui/lib/utils"
+import { VerFoto } from "@/components/visor-foto"
+import {
+  aFoto,
+  CAMPOS_DE_FOTO,
+  type LugarDeFoto,
+  lugarDeFamilia,
+} from "@/lib/fotos"
 import { prisma } from "@/lib/prisma"
 import { requireAdminPage } from "@/lib/viewer"
 
@@ -39,7 +52,7 @@ export default async function LecturasPage({
   const periodFilter = Number(periodo)
   const hasFilter = Number.isInteger(periodFilter) && periodFilter > 0
 
-  const [periods, readings, meterBills] = await Promise.all([
+  const [periods, readings, meterBills, photos] = await Promise.all([
     prisma.period.findMany({
       orderBy: [{ year: "desc" }, { month: "desc" }],
       select: { id: true, label: true, _count: { select: { readings: true } } },
@@ -64,7 +77,53 @@ export default async function LecturasPage({
       },
       orderBy: [{ period: { year: "desc" } }, { period: { month: "desc" } }],
     }),
+    prisma.photo.findMany({
+      where: {
+        slot: { not: "recibo" },
+        ...(hasFilter ? { periodId: periodFilter } : {}),
+      },
+      select: { ...CAMPOS_DE_FOTO, periodId: true, serviceId: true },
+    }),
   ])
+
+  // La foto de cada lectura. Los meses de antes no tienen: sin ninguna, las
+  // tablas no muestran esa columna.
+  const claveDe = (periodId: number, serviceId: number, lugar: string) =>
+    `${periodId}_${serviceId}_${lugar}`
+  const fotos = new Map(
+    photos.map((p) => [claveDe(p.periodId, p.serviceId, p.slot), aFoto(p)])
+  )
+  const verFoto = (
+    fila: { periodId: number; serviceId: number },
+    lugar: LugarDeFoto,
+    titulo: string
+  ) => {
+    const foto = fotos.get(claveDe(fila.periodId, fila.serviceId, lugar))
+    return foto ? (
+      <VerFoto
+        titulo={titulo}
+        foto={foto}
+        className={cn(
+          buttonVariants({ variant: "ghost", size: "icon-sm" }),
+          "text-muted-foreground"
+        )}
+      >
+        <IconoFoto />
+      </VerFoto>
+    ) : null
+  }
+  const fotoDeLectura = (r: (typeof readings)[number]) =>
+    verFoto(
+      r,
+      lugarDeFamilia(r.familyId),
+      `Medidor de ${r.family.name}, ${r.period.label}`
+    )
+  const fotoDelPrincipal = (b: (typeof meterBills)[number]) =>
+    verFoto(b, "principal", `Medidor principal, ${b.period.label}`)
+  const conFotos = {
+    familias: photos.some((p) => p.familyId !== null),
+    principal: photos.some((p) => p.slot === "principal"),
+  }
 
   // Más reciente primero y, dentro del mes, en el orden habitual de familias.
   readings.sort(
@@ -176,6 +235,7 @@ export default async function LecturasPage({
                     }
                     value={`${r.kwh} ${r.service.unit ?? ""}`}
                     valueMeta={r.service.name}
+                    action={fotoDeLectura(r)}
                   />
                 ))}
               </MobileList>
@@ -191,6 +251,7 @@ export default async function LecturasPage({
                       </TableHead>
                       <TableHead className="text-right">Lect. actual</TableHead>
                       <TableHead className="text-right">Consumo</TableHead>
+                      {conFotos.familias ? <ColumnaFoto /> : null}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -222,6 +283,11 @@ export default async function LecturasPage({
                         <TableCell className="text-right font-medium tabular-nums">
                           {r.kwh} {r.service.unit ?? ""}
                         </TableCell>
+                        {conFotos.familias ? (
+                          <TableCell className="py-1 text-right">
+                            {fotoDeLectura(r)}
+                          </TableCell>
+                        ) : null}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -251,6 +317,7 @@ export default async function LecturasPage({
                     valueMeta={
                       b.billedKwh != null ? `Recibo: ${b.billedKwh}` : null
                     }
+                    action={fotoDelPrincipal(b)}
                   />
                 ))}
               </MobileList>
@@ -268,6 +335,7 @@ export default async function LecturasPage({
                       <TableHead className="text-right">
                         Cobra el recibo
                       </TableHead>
+                      {conFotos.principal ? <ColumnaFoto /> : null}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -300,6 +368,11 @@ export default async function LecturasPage({
                             ? `${b.billedKwh} ${b.service.unit ?? ""}`
                             : "—"}
                         </TableCell>
+                        {conFotos.principal ? (
+                          <TableCell className="py-1 text-right">
+                            {fotoDelPrincipal(b)}
+                          </TableCell>
+                        ) : null}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -310,5 +383,13 @@ export default async function LecturasPage({
         </>
       )}
     </div>
+  )
+}
+
+function ColumnaFoto() {
+  return (
+    <TableHead className="w-14">
+      <span className="sr-only">Foto</span>
+    </TableHead>
   )
 }

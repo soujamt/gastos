@@ -1,3 +1,5 @@
+import type { ReactNode } from "react"
+import Image from "next/image"
 import {
   Table,
   TableBody,
@@ -6,10 +8,14 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { cn } from "@workspace/ui/lib/utils"
 import { BrandLogo } from "@/components/brand-logo"
+import { VerFoto } from "@/components/visor-foto"
 import type { EstadoDeCuenta } from "@/lib/estado-de-cuenta"
 import { ZONA_HORARIA } from "@/lib/fechas"
+import { aFoto } from "@/lib/fotos"
 import { chargeStatusLabels, paymentMethodLabels } from "@/lib/labels"
+import { restoKwh } from "@/lib/prorrateo"
 
 const soles = new Intl.NumberFormat("es-PE", {
   style: "currency",
@@ -34,11 +40,19 @@ const generatedDate = new Intl.DateTimeFormat("es-PE", {
  * El documento del estado de cuenta, igual en la vista con sesión y en el
  * enlace público: lo que se ve en pantalla es lo que sale al imprimir.
  */
-export function DocumentoEstado({ estado }: { estado: EstadoDeCuenta }) {
+export function DocumentoEstado({
+  estado,
+  rutaFotos,
+}: {
+  estado: EstadoDeCuenta
+  /** Dónde se pide la foto cuando no hay sesión: el propio enlace público. */
+  rutaFotos?: string
+}) {
   const {
     period,
     family,
     charges,
+    medicion,
     payments,
     carriedDebt,
     chargesTotal,
@@ -129,6 +143,14 @@ export function DocumentoEstado({ estado }: { estado: EstadoDeCuenta }) {
         </div>
       </section>
 
+      {medicion ? (
+        <Medicion
+          medicion={medicion}
+          familia={family.name}
+          rutaFotos={rutaFotos}
+        />
+      ) : null}
+
       {payments.length > 0 ? (
         <section className="flex flex-col gap-3">
           <h2 className="text-sm font-semibold">Pagos recibidos</h2>
@@ -212,6 +234,100 @@ export function DocumentoEstado({ estado }: { estado: EstadoDeCuenta }) {
         {period.days} días.
       </footer>
     </article>
+  )
+}
+
+/** La foto del medidor junto a sus lecturas, para que cada quien las compruebe. */
+function Medicion({
+  medicion,
+  familia,
+  rutaFotos,
+}: {
+  medicion: NonNullable<EstadoDeCuenta["medicion"]>
+  familia: string
+  rutaFotos?: string
+}) {
+  const { unidad, anterior, actual, marcado, deLasDemas } = medicion
+  const foto = aFoto(medicion.foto, rutaFotos)
+  const titulo =
+    deLasDemas === null ? `Medidor de ${familia}` : "Medidor principal"
+
+  return (
+    <section className="flex break-inside-avoid flex-col gap-3">
+      <h2 className="text-sm font-semibold">{titulo}</h2>
+      <div className="flex items-center gap-4 rounded-xl border p-3 sm:gap-6 sm:p-4">
+        <VerFoto
+          titulo={titulo}
+          foto={foto}
+          className="shrink-0 cursor-zoom-in overflow-hidden rounded-lg ring-1 ring-foreground/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <Image
+            src={foto.src}
+            alt=""
+            width={foto.ancho}
+            height={foto.alto}
+            unoptimized
+            // Que ya esté cargada si se imprime apenas se abre.
+            loading="eager"
+            className="h-32 w-24 object-cover sm:h-36 sm:w-28 print:h-48 print:w-auto"
+          />
+        </VerFoto>
+        <dl className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm">
+          {anterior !== null && actual !== null ? (
+            <>
+              <DatoDeMedicion nombre="Lectura anterior" valor={anterior} />
+              <DatoDeMedicion nombre="Lectura actual" valor={actual} />
+            </>
+          ) : null}
+          {deLasDemas === null ? (
+            <DatoDeMedicion
+              nombre="Consumo"
+              valor={`${marcado} ${unidad}`}
+              total
+            />
+          ) : (
+            <>
+              <DatoDeMedicion
+                nombre="Consumo de todas"
+                valor={`${marcado} ${unidad}`}
+              />
+              <DatoDeMedicion
+                nombre="De las otras familias"
+                valor={`− ${deLasDemas} ${unidad}`}
+              />
+              <DatoDeMedicion
+                nombre={`Consumo de ${familia}`}
+                valor={`${restoKwh(marcado, deLasDemas)} ${unidad}`}
+                total
+              />
+            </>
+          )}
+        </dl>
+      </div>
+    </section>
+  )
+}
+
+function DatoDeMedicion({
+  nombre,
+  valor,
+  total = false,
+}: {
+  nombre: string
+  valor: ReactNode
+  /** El resultado: va separado y destacado. */
+  total?: boolean
+}) {
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap justify-between gap-x-4",
+        total && "mt-1 border-t pt-2.5 font-semibold"
+      )}
+    >
+      <dt className={cn(!total && "text-muted-foreground")}>{nombre}</dt>
+      <dd className="tabular-nums">{valor}</dd>
+    </div>
   )
 }
 

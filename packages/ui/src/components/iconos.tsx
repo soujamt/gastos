@@ -28,6 +28,8 @@ import { DollarCircle } from "reicon-react/icons/DollarCircle"
 import { Envelope } from "reicon-react/icons/Envelope"
 import { Eye } from "reicon-react/icons/Eye"
 import { EyeSlash } from "reicon-react/icons/EyeSlash"
+import { Image as Imagen } from "reicon-react/icons/Image"
+import { ImageUp } from "reicon-react/icons/ImageUp"
 import { InfoCircle } from "reicon-react/icons/InfoCircle"
 import { Invoice } from "reicon-react/icons/Invoice"
 import { Loader } from "reicon-react/icons/Loader"
@@ -104,6 +106,8 @@ export const IconoMenu = relleno(Menu2, "Menu")
 export const IconoPlegarMenu = relleno(SidebarLeft, "PlegarMenu")
 export const IconoExpandir = relleno(ChevronExpandY, "Expandir")
 export const IconoCopiar = relleno(Copy, "Copiar")
+export const IconoFoto = relleno(Imagen, "Foto")
+export const IconoSubirFoto = relleno(ImageUp, "SubirFoto")
 /**
  * Más opciones: tres puntos. El relleno de la librería los mete en un cuadro
  * oscuro, así que se rellenan los de línea.

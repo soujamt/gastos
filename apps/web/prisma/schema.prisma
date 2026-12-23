@@ -78,6 +78,7 @@ model Family {
   charges    Charge[]
   payments   Payment[]
   statements Statement[]
+  photos     Photo[]
 }
 
 model Service {
@@ -92,6 +93,7 @@ model Service {
   bills    Bill[]
   readings Reading[]
   charges  Charge[]
+  photos   Photo[]
 }
 
 model Period {
@@ -109,6 +111,7 @@ model Period {
   charges    Charge[]
   payments   Payment[]
   statements Statement[]
+  photos     Photo[]
 
   @@unique([year, month])
 }
@@ -159,6 +162,34 @@ model Reading {
   @@unique([periodId, familyId, serviceId])
   @@index([familyId])
   @@index([serviceId])
+}
+
+// Foto que respalda lo anotado en un mes: un medidor o el recibo. Llega ya
+// reducida desde el navegador (lib/reducir-foto.ts) y se guarda en la propia
+// base: pesa poco, entra en los respaldos y no hace falta otro servicio.
+model Photo {
+  id        Int       @id @default(autoincrement())
+  periodId  Int
+  serviceId Int
+  // Qué muestra: "principal", "recibo" o "familia-<id>" (ver lib/fotos.ts)
+  slot      String
+  familyId  Int? // solo en la del sub-medidor de una familia
+  data      Bytes
+  mimeType  String
+  size      Int // bytes
+  width     Int
+  height    Int
+  takenAt   DateTime? // el día que dice la cámara (medianoche UTC)
+  createdAt DateTime  @default(now())
+
+  period  Period  @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  family  Family? @relation(fields: [familyId], references: [id], onDelete: Restrict)
+
+  // Una por lugar: subir otra reemplaza a la anterior.
+  @@unique([periodId, serviceId, slot])
+  @@index([serviceId])
+  @@index([familyId])
 }
 
 // Cargo calculado: lo que le toca pagar a una familia por un servicio en un período

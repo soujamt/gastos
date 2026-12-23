@@ -27,6 +27,7 @@ import {
 import { constanciasDePago } from "@/lib/constancias"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
 import { diaDeCalendario } from "@/lib/fechas"
+import { aFoto, CAMPOS_DE_FOTO } from "@/lib/fotos"
 import { ServiceType } from "@/lib/generated/prisma/enums"
 import { paymentMethodLabels } from "@/lib/labels"
 import { origenDeLaPeticion } from "@/lib/origen"
@@ -53,6 +54,7 @@ import {
 import { PeriodForm } from "../period-form"
 import {
   ElectricityForm,
+  type FotosDelMes,
   type ElectricityInitial,
   type PreviousMeter,
 } from "./electricity-form"
@@ -164,17 +166,23 @@ export default async function PeriodoWorkspacePage({
       a.family.name.localeCompare(b.family.name)
   )
 
-  const bill = service
-    ? await prisma.bill.findUnique({
-        where: { periodId_serviceId: { periodId, serviceId: service.id } },
-      })
-    : null
-
-  const readings = service
-    ? await prisma.reading.findMany({
-        where: { periodId, serviceId: service.id },
-      })
-    : []
+  const [bill, readings, photos] = service
+    ? await Promise.all([
+        prisma.bill.findUnique({
+          where: { periodId_serviceId: { periodId, serviceId: service.id } },
+        }),
+        prisma.reading.findMany({
+          where: { periodId, serviceId: service.id },
+        }),
+        prisma.photo.findMany({
+          where: { periodId, serviceId: service.id },
+          select: CAMPOS_DE_FOTO,
+        }),
+      ])
+    : [null, [], []]
+  const fotos: FotosDelMes = Object.fromEntries(
+    photos.map((p) => [p.slot, aFoto(p)])
+  )
 
   const readingsInitial: ElectricityInitial["readings"] = {}
   for (const r of readings) {
@@ -480,9 +488,11 @@ export default async function PeriodoWorkspacePage({
                 // en la base (la lectura anterior deducida, por ejemplo).
                 key={JSON.stringify(initial)}
                 action={saveElectricity.bind(null, periodId)}
+                periodId={periodId}
                 serviceId={service.id}
                 families={families}
                 initial={initial}
+                fotos={fotos}
                 previousReadings={previousReadings}
                 previousMeter={previousMeter}
                 prefilledFrom={[...prefilledFrom]}

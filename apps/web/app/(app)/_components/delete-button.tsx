@@ -48,6 +48,7 @@ export function DeleteButton({ confirmText }: { confirmText?: string }) {
  * abierta desde fuera con `open`, por ejemplo desde un menú.
  */
 export function ConfirmDelete({
+  title = "¿Eliminar registro?",
   confirmText = AVISO,
   onConfirm,
   open,
@@ -55,6 +56,7 @@ export function ConfirmDelete({
   finalFocus,
   children,
 }: {
+  title?: string
   confirmText?: string
   onConfirm: () => void
   open?: boolean
@@ -73,7 +75,7 @@ export function ConfirmDelete({
             <IconoAlerta className="size-5" />
           </div>
           <AlertDialogTitle className="mt-4 text-lg font-semibold tracking-[-0.02em]">
-            ¿Eliminar registro?
+            {title}
           </AlertDialogTitle>
           <AlertDialogDescription className="mt-2 text-sm leading-6 text-muted-foreground">
             {confirmText}

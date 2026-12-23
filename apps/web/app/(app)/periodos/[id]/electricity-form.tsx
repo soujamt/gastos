@@ -14,9 +14,11 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { cn } from "@workspace/ui/lib/utils"
+import { type Foto, type LugarDeFoto, lugarDeFamilia } from "@/lib/fotos"
 import { computeShares, restoKwh } from "@/lib/prorrateo"
 
 import type { ElectricityState, saveElectricity } from "../actions"
+import { FotoMedicion } from "./foto-medicion"
 import { campoTabla, etiquetaCampo, filaTarjeta } from "./tarjetas-movil"
 
 type FamilyRow = { id: number; name: string; hasSubmeter: boolean }
@@ -60,6 +62,9 @@ const fechaLarga = new Intl.DateTimeFormat("es-PE", {
 type PreviousReading = { label: string; current: number }
 /** La última lectura del medidor principal, con su fecha si se anotó. */
 export type PreviousMeter = PreviousReading & { date: string | null }
+
+/** Las fotos del mes, por lo que muestra cada una. */
+export type FotosDelMes = Partial<Record<LugarDeFoto, Foto>>
 
 /** Días entre dos fechas "AAAA-MM-DD". */
 function diasEntre(desde: string, hasta: string) {
@@ -114,9 +119,11 @@ function AvisoLectura({
 
 export function ElectricityForm({
   action,
+  periodId,
   serviceId,
   families,
   initial,
+  fotos,
   previousReadings = {},
   previousMeter = null,
   prefilledFrom = [],
@@ -126,9 +133,11 @@ export function ElectricityForm({
     prev: ElectricityState,
     formData: FormData
   ) => ReturnType<typeof saveElectricity>
+  periodId: number
   serviceId: number
   families: FamilyRow[]
   initial: ElectricityInitial
+  fotos: FotosDelMes
   /** familyId -> lectura actual del último mes con lectura de esa familia. */
   previousReadings?: Record<number, PreviousReading>
   /** Lectura actual del medidor principal en el mes previo. */
@@ -147,7 +156,10 @@ export function ElectricityForm({
   const [billedKwh, setBilledKwh] = useState(initial.billedKwh)
   const [meterPrev, setMeterPrev] = useState(initial.meterPrev)
   const [meterCurr, setMeterCurr] = useState(initial.meterCurr)
-  const [readingDate, setReadingDate] = useState(initial.readingDate)
+  // Sin fecha anotada, la del día en que se tomó la foto del medidor.
+  const [readingDate, setReadingDate] = useState(
+    initial.readingDate || fotos.principal?.fecha || ""
+  )
   const [totalMeterKwh, setTotalMeterKwh] = useState(initial.totalMeterKwh)
   const [readings, setReadings] = useState<ReadingState>(initial.readings)
 
@@ -160,6 +172,25 @@ export function ElectricityForm({
       ...prev,
       [id]: { ...(prev[id] ?? { previous: "", current: "" }), [field]: value },
     }))
+  }
+
+  /** El control de una foto. La de un medidor, además, dice cuándo se leyó. */
+  function foto(lugar: LugarDeFoto, titulo: string, enTabla = false) {
+    return (
+      <FotoMedicion
+        periodId={periodId}
+        serviceId={serviceId}
+        lugar={lugar}
+        titulo={titulo}
+        foto={fotos[lugar]}
+        onFecha={
+          lugar === "recibo"
+            ? undefined
+            : (fecha) => setReadingDate((anotada) => anotada || fecha)
+        }
+        enTabla={enTabla}
+      />
+    )
   }
 
   // Con las dos lecturas del medidor principal el consumo sale solo. Sin ellas
@@ -221,9 +252,12 @@ export function ElectricityForm({
       <input type="hidden" name="serviceId" value={serviceId} />
 
       <section aria-labelledby="titulo-recibo" className="flex flex-col gap-3">
-        <h2 id="titulo-recibo" className="text-sm font-medium">
-          Recibo
-        </h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="titulo-recibo" className="text-sm font-medium">
+            Recibo
+          </h2>
+          {foto("recibo", "Recibo de luz")}
+        </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <FloatingInput
             id="totalAmount"
@@ -262,14 +296,17 @@ export function ElectricityForm({
         aria-labelledby="titulo-principal"
         className="flex flex-col gap-3"
       >
-        <div>
-          <h2 id="titulo-principal" className="text-sm font-medium">
-            Medidor principal
-          </h2>
-          <p className="mt-0.5 text-xs text-pretty text-muted-foreground">
-            El que comparten todas las familias. Con sus dos lecturas, el
-            consumo se calcula solo.
-          </p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="titulo-principal" className="text-sm font-medium">
+              Medidor principal
+            </h2>
+            <p className="mt-0.5 text-xs text-pretty text-muted-foreground">
+              El que comparten todas las familias. Con sus dos lecturas, el
+              consumo se calcula solo.
+            </p>
+          </div>
+          {foto("principal", "Medidor principal")}
         </div>
         <div className="grid grid-cols-1 gap-x-3 gap-y-4 min-[340px]:grid-cols-2 sm:gap-x-4 lg:grid-cols-4">
           <FloatingInput
@@ -361,6 +398,7 @@ export function ElectricityForm({
               <TableHead>Familia</TableHead>
               <TableHead className="w-28">Lect. anterior</TableHead>
               <TableHead className="w-28">Lect. actual</TableHead>
+              <TableHead className="w-14">Foto</TableHead>
               <TableHead className="w-20 text-right">kWh</TableHead>
               <TableHead className="w-16 text-right">%</TableHead>
               <TableHead className="w-28 text-right">A pagar</TableHead>
@@ -434,6 +472,13 @@ export function ElectricityForm({
                         className={campoTabla}
                       />
                     </TableCell>
+                    <TableCell className="max-sm:order-4 max-sm:col-span-2 max-sm:p-0">
+                      {foto(
+                        lugarDeFamilia(fam.id),
+                        `Medidor de ${fam.name}`,
+                        true
+                      )}
+                    </TableCell>
                     <TableCell className="text-right tabular-nums max-sm:hidden">
                       {kwh}
                     </TableCell>
@@ -447,7 +492,7 @@ export function ElectricityForm({
                   {gap !== 0 && last ? (
                     <TableRow className="hover:bg-transparent max-sm:block">
                       <TableCell
-                        colSpan={6}
+                        colSpan={7}
                         className="pt-0 max-sm:block max-sm:pb-4"
                       >
                         <AvisoLectura
@@ -479,7 +524,7 @@ export function ElectricityForm({
                 </TableCell>
                 <TableCell
                   className="text-xs text-muted-foreground max-sm:hidden"
-                  colSpan={2}
+                  colSpan={3}
                 >
                   Consumo restante del medidor
                 </TableCell>
