@@ -1,6 +1,7 @@
 import { IconoUsuarios } from "@workspace/ui/components/iconos"
 
 import { AvatarLabel } from "@workspace/ui/components/avatar"
+import { Badge } from "@workspace/ui/components/badge"
 import { StatusDot } from "@workspace/ui/components/status-dot"
 import {
   Table,
@@ -22,7 +23,7 @@ import { UserForm } from "./user-form"
 import { requireAdminPage } from "@/lib/viewer"
 
 export default async function UsuariosPage() {
-  await requireAdminPage()
+  const { user: yo } = await requireAdminPage()
 
   const [users, families] = await Promise.all([
     prisma.user.findMany({
@@ -30,12 +31,15 @@ export default async function UsuariosPage() {
       include: { family: { select: { name: true } } },
     }),
     prisma.family.findMany({
-      where: { active: true },
+      // También la inactiva que ya tiene usuarios: si no se ofreciera, editar a
+      // uno de ellos lo desvincularía.
+      where: { OR: [{ active: true }, { users: { some: {} } }] },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
   ])
   const adminCount = users.filter((user) => user.role === "ADMIN").length
+  const esPropia = (id: number) => yo.id === String(id)
 
   return (
     <div className="flex flex-col gap-6">
@@ -85,10 +89,13 @@ export default async function UsuariosPage() {
             {users.map((user) => (
               <TableRow key={user.id}>
                 <TableCell>
-                  <AvatarLabel
-                    name={user.name ?? user.email}
-                    hint={user.name ? user.email : undefined}
-                  />
+                  <span className="inline-flex items-center gap-2.5">
+                    <AvatarLabel
+                      name={user.name ?? user.email}
+                      hint={user.name ? user.email : undefined}
+                    />
+                    {esPropia(user.id) ? <Badge>Tú</Badge> : null}
+                  </span>
                 </TableCell>
                 <TableCell>{roleLabels[user.role]}</TableCell>
                 <TableCell className="text-muted-foreground">
@@ -112,6 +119,7 @@ export default async function UsuariosPage() {
                         families={families}
                         submitLabel="Guardar cambios"
                         isEdit
+                        esPropia={esPropia(user.id)}
                         modal
                         initial={{
                           email: user.email,
@@ -122,10 +130,12 @@ export default async function UsuariosPage() {
                         }}
                       />
                     </FormDialog>
-                    <form action={deleteUser}>
-                      <input type="hidden" name="id" value={user.id} />
-                      <DeleteButton confirmText="La cuenta perderá el acceso al sistema de forma permanente." />
-                    </form>
+                    {esPropia(user.id) ? null : (
+                      <form action={deleteUser}>
+                        <input type="hidden" name="id" value={user.id} />
+                        <DeleteButton confirmText="La cuenta perderá el acceso al sistema de forma permanente." />
+                      </form>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
