@@ -27,8 +27,10 @@ import {
 } from "@workspace/ui/components/table"
 import { leerComoPagar } from "@/lib/como-pagar"
 import { constanciasDePago } from "@/lib/constancias"
+import { deudasQueNoCuadran } from "@/lib/deudas"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
-import { diaDeCalendario } from "@/lib/fechas"
+import { envioDe } from "@/lib/envios"
+import { diaDeCalendario, ZONA_HORARIA } from "@/lib/fechas"
 import { aFoto, CAMPOS_DE_FOTO } from "@/lib/fotos"
 import { ServiceType } from "@/lib/generated/prisma/enums"
 import { paymentMethodLabels } from "@/lib/labels"
@@ -40,6 +42,8 @@ import { prisma } from "@/lib/prisma"
 import { roundToStep } from "@/lib/prorrateo"
 import { requireAdminPage } from "@/lib/viewer"
 import { enlaceWhatsApp, mensajeEstadoDeCuenta } from "@/lib/whatsapp"
+
+import { EnlaceDeEnvio } from "@/components/enlace-de-envio"
 
 import { AccionesPago } from "../../_components/acciones-pago"
 import { ChargeStatusDot } from "../../_components/charge-status"
@@ -54,6 +58,7 @@ import {
   togglePeriodStatus,
   updatePeriod,
 } from "../actions"
+import { marcarEnvio } from "../envios"
 import { PeriodForm } from "../period-form"
 import {
   ElectricityForm,
@@ -94,6 +99,12 @@ const longDate = new Intl.DateTimeFormat("es-PE", {
   day: "numeric",
   month: "long",
   timeZone: "UTC",
+})
+// Un envío es un instante, no un día del calendario: se ve con la hora de Lima.
+const diaEnLima = new Intl.DateTimeFormat("es-PE", {
+  day: "numeric",
+  month: "short",
+  timeZone: ZONA_HORARIA,
 })
 
 export default async function PeriodoWorkspacePage({
@@ -225,22 +236,9 @@ export default async function PeriodoWorkspacePage({
 
   // Deuda anterior que ya no coincide con el saldo del mes previo (un pago
   // tardío o una edición a mano). Solo se avisa en períodos abiertos.
-  const previousBalance = new Map(
-    previousStatements.map((s) => [s.familyId, Number(s.balance)])
-  )
-  const carriedByFamily = new Map(
-    statements.map((s) => [s.familyId, Number(s.carriedDebt)])
-  )
-  const debtMismatches =
+  const descuadres =
     isOpen && previous
-      ? families
-          .map((fam) => ({
-            id: fam.id,
-            name: fam.name,
-            carried: carriedByFamily.get(fam.id) ?? 0,
-            expected: previousBalance.get(fam.id) ?? 0,
-          }))
-          .filter((m) => Math.abs(m.carried - m.expected) > 0.005)
+      ? deudasQueNoCuadran(families, statements, previousStatements)
       : []
 
   const initial: ElectricityInitial = {
@@ -286,7 +284,7 @@ export default async function PeriodoWorkspacePage({
       valor: "cargos",
       nombre: "Otros cargos",
       corto: "Cargos",
-      aviso: debtMismatches.length > 0,
+      aviso: descuadres.length > 0,
     },
     { valor: "estado", nombre: "Estado de cuenta", corto: "Saldos" },
     { valor: "pagos", nombre: "Pagos", cuenta: payments.length },
@@ -315,6 +313,7 @@ export default async function PeriodoWorkspacePage({
   const accionesDe = (s: (typeof statements)[number]) => (
     <AccionesEstado
       familia={s.family.name}
+      alEnviar={marcarEnvio.bind(null, periodId, s.familyId, true)}
       estadoHref={`/estado/${periodId}/${s.familyId}`}
       whatsappHref={enlaceWhatsApp(
         mensajeEstadoDeCuenta({
@@ -475,7 +474,7 @@ export default async function PeriodoWorkspacePage({
 
           <TabsPanel value="cargos" keepMounted>
             {isOpen ? null : <AvisoCerrado mes={period.label} />}
-            {debtMismatches.length > 0 && previous ? (
+            {descuadres.length > 0 && previous ? (
               <div className="flex flex-col gap-3 rounded-xl bg-amber-500/10 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:text-amber-200">
                 <div>
                   <p className="font-medium">
@@ -483,10 +482,10 @@ export default async function PeriodoWorkspacePage({
                     {previous.label}
                   </p>
                   <ul className="mt-1 flex flex-col gap-0.5 opacity-85">
-                    {debtMismatches.map((m) => (
-                      <li key={m.id}>
-                        {m.name}: deuda anterior {soles.format(m.carried)},
-                        saldo de {previous.label} {soles.format(m.expected)}
+                    {descuadres.map((d) => (
+                      <li key={d.id}>
+                        {d.name}: deuda anterior {soles.format(d.anotada)},
+                        saldo de {previous.label} {soles.format(d.saldo)}
                       </li>
                     ))}
                   </ul>
@@ -547,7 +546,13 @@ export default async function PeriodoWorkspacePage({
                           key={s.id}
                           leading={<Avatar name={s.family.name} size="sm" />}
                           title={s.family.name}
-                          meta={`Pagó ${soles.format(Number(s.paymentsTotal))} de ${soles.format(total)}`}
+                          meta={
+                            <>
+                              Pagó {soles.format(Number(s.paymentsTotal))} de{" "}
+                              {soles.format(total)}
+                              <EstadoDeEnvio cuenta={s} />
+                            </>
+                          }
                           value={soles.format(Number(s.balance))}
                           valueMeta={
                             <ChargeStatusDot
@@ -586,6 +591,10 @@ export default async function PeriodoWorkspacePage({
                             <TableRow key={s.id}>
                               <TableCell className="font-medium">
                                 {s.family.name}
+                                <EstadoDeEnvio
+                                  cuenta={s}
+                                  className="text-xs font-normal text-muted-foreground"
+                                />
                               </TableCell>
                               <TableCell className="text-right tabular-nums">
                                 {soles.format(cargos)}
@@ -725,10 +734,12 @@ function AccionesEstado({
   familia,
   estadoHref,
   whatsappHref,
+  alEnviar,
 }: {
   familia: string
   estadoHref: string
   whatsappHref: string
+  alEnviar: () => Promise<void>
 }) {
   const icono = cn(
     buttonVariants({ variant: "ghost", size: "icon-sm" }),
@@ -736,16 +747,15 @@ function AccionesEstado({
   )
   return (
     <div className="flex items-center justify-end gap-0.5">
-      <a
+      <EnlaceDeEnvio
         href={whatsappHref}
-        target="_blank"
-        rel="noopener noreferrer"
+        alEnviar={alEnviar}
         aria-label={`Enviar el estado de cuenta de ${familia} por WhatsApp`}
         title="Enviar por WhatsApp"
         className={icono}
       >
         <IconoMensajeCobro />
-      </a>
+      </EnlaceDeEnvio>
       <Link
         href={estadoHref}
         aria-label={`Estado de cuenta de ${familia}`}
@@ -755,6 +765,33 @@ function AccionesEstado({
         <IconoEstadoCuenta />
       </Link>
     </div>
+  )
+}
+
+/** Si a la familia ya se le mandó su estado de cuenta, bajo su nombre. */
+function EstadoDeEnvio({
+  cuenta,
+  className,
+}: {
+  cuenta: Parameters<typeof envioDe>[0]
+  className?: string
+}) {
+  const envio = envioDe(cuenta)
+  if (envio === "no-debe") return null
+  return (
+    <span
+      className={cn(
+        "block",
+        className,
+        envio === "cambio" && "text-amber-700 dark:text-amber-400"
+      )}
+    >
+      {envio === "falta"
+        ? "Sin enviar"
+        : envio === "cambio"
+          ? "Cambió después de enviarlo"
+          : `Enviado el ${diaEnLima.format(cuenta.sentAt!)}`}
+    </span>
   )
 }
 

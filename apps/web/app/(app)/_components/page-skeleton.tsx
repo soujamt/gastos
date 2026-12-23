@@ -40,9 +40,10 @@ export function PageSkeleton({
       </div>
 
       {hero ? (
-        <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
-          <Skeleton className="h-64 rounded-2xl" />
-          <Skeleton className="h-64 rounded-2xl" />
+        <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+          <Skeleton className="h-72 rounded-2xl" />
+          <Skeleton className="h-96 rounded-2xl xl:row-span-2 xl:h-auto" />
+          <Skeleton className="h-20 rounded-2xl" />
         </div>
       ) : null}
 

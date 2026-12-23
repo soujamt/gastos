@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useTransition } from "react"
 import { IconoCheck, IconoCopiar } from "@workspace/ui/components/iconos"
 
 import { Button } from "@workspace/ui/components/button"
@@ -30,14 +30,32 @@ function useCopiar(texto: string, aviso: string) {
 }
 
 /** Copia el enlace público del estado de cuenta, para pegarlo donde haga falta. */
-export function CopiarEnlace({ enlace }: { enlace: string }) {
+export function CopiarEnlace({
+  enlace,
+  alCopiar,
+}: {
+  enlace: string
+  /** Se copia para mandarlo: queda anotado como enviado. */
+  alCopiar: () => Promise<void>
+}) {
   const { copiado, copiar } = useCopiar(
     enlace,
     "Copia el enlace del estado de cuenta:"
   )
+  const [, startTransition] = useTransition()
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={copiar}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          copiar()
+          startTransition(async () => {
+            await alCopiar().catch(() => {})
+          })
+        }}
+      >
         {copiado ? <IconoCheck /> : <IconoCopiar />}
         {copiado ? "Enlace copiado" : "Copiar enlace"}
       </Button>

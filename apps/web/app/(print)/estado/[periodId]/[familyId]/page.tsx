@@ -5,10 +5,15 @@ import {
   IconoMensajeCobro,
 } from "@workspace/ui/components/iconos"
 
-import { buttonVariants } from "@workspace/ui/components/button"
+import { Button, buttonVariants } from "@workspace/ui/components/button"
+import { marcarEnvio } from "@/app/(app)/periodos/envios"
+import { EnlaceDeEnvio } from "@/components/enlace-de-envio"
 import { rutaEstadoPublico } from "@/lib/enlace-estado"
 import { cargarEstadoDeCuenta } from "@/lib/estado-de-cuenta"
+import { envioDe } from "@/lib/envios"
+import { ZONA_HORARIA } from "@/lib/fechas"
 import { origenDeLaPeticion } from "@/lib/origen"
+import { prisma } from "@/lib/prisma"
 import { getViewer } from "@/lib/viewer"
 import { enlaceWhatsApp, mensajeEstadoDeCuenta } from "@/lib/whatsapp"
 
@@ -38,6 +43,18 @@ export default async function EstadoDeCuentaPage({
   const enlace = isAdmin
     ? `${await origenDeLaPeticion()}${rutaEstadoPublico(periodId, familyId)}`
     : null
+  const alEnviar = marcarEnvio.bind(null, periodId, familyId, true)
+  const cuenta = isAdmin
+    ? await prisma.statement.findUnique({
+        where: { periodId_familyId: { periodId, familyId } },
+        select: {
+          balance: true,
+          chargesTotal: true,
+          sentAt: true,
+          sentCharges: true,
+        },
+      })
+    : null
 
   return (
     <div className="flex flex-col gap-6">
@@ -53,8 +70,9 @@ export default async function EstadoDeCuentaPage({
         <div className="flex flex-wrap items-center gap-2">
           {enlace ? (
             <>
-              <CopiarEnlace enlace={enlace} />
-              <a
+              <CopiarEnlace enlace={enlace} alCopiar={alEnviar} />
+              <EnlaceDeEnvio
+                alEnviar={alEnviar}
                 href={enlaceWhatsApp(
                   mensajeEstadoDeCuenta({
                     familia: estado.family.name,
@@ -70,20 +88,67 @@ export default async function EstadoDeCuentaPage({
                     enlace,
                   })
                 )}
-                target="_blank"
-                rel="noopener noreferrer"
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 <IconoMensajeCobro className="size-4" />
                 Enviar por WhatsApp
-              </a>
+              </EnlaceDeEnvio>
             </>
           ) : null}
           <PrintButton />
         </div>
+        {cuenta ? (
+          <MarcaDeEnvio
+            cuenta={cuenta}
+            alMarcar={marcarEnvio.bind(null, periodId, familyId)}
+          />
+        ) : null}
       </div>
 
       <DocumentoEstado estado={estado} />
     </div>
+  )
+}
+
+const diaYHora = new Intl.DateTimeFormat("es-PE", {
+  day: "numeric",
+  month: "long",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: ZONA_HORARIA,
+})
+
+/**
+ * Si ya se le mandó a la familia. La app lo anota sola al abrir WhatsApp o
+ * copiar el enlace, sin saber si de verdad salió: por eso se puede corregir.
+ */
+function MarcaDeEnvio({
+  cuenta,
+  alMarcar,
+}: {
+  cuenta: Parameters<typeof envioDe>[0]
+  alMarcar: (enviado: boolean) => Promise<void>
+}) {
+  const el = cuenta.sentAt
+  return (
+    <form
+      action={alMarcar.bind(null, !el)}
+      className="flex w-full flex-wrap items-center justify-end gap-x-2 text-xs text-muted-foreground"
+    >
+      <span>
+        {el
+          ? `Enviado el ${diaYHora.format(el)}`
+          : "Todavía no se lo has enviado"}
+        {envioDe(cuenta) === "cambio" ? (
+          <span className="text-amber-700 dark:text-amber-400">
+            {" · "}
+            Sus cargos cambiaron después: vuelve a enviarlo
+          </span>
+        ) : null}
+      </span>
+      <Button type="submit" variant="ghost" size="xs">
+        {el ? "Quitar la marca" : "Marcar como enviado"}
+      </Button>
+    </form>
   )
 }
