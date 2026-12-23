@@ -1,10 +1,11 @@
 "use client"
 
-import { useActionState, useEffect, useRef } from "react"
+import { useEffect, useRef } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { DialogClose } from "@workspace/ui/components/dialog"
 import { FloatingInput } from "@workspace/ui/components/floating-field"
+import { useFormulario } from "@/hooks/use-formulario"
 import { hoyEnLima } from "@/lib/fechas"
 
 import { anotarPagoDelRecibo } from "../pago-recibo"
@@ -18,7 +19,7 @@ export function PagoReciboForm({
   /** "AAAA-MM-DD", o vacío si falta pagarlo. */
   pagadoEl: string
 }) {
-  const [state, formAction, pending] = useActionState(
+  const [state, formulario, pending] = useFormulario(
     anotarPagoDelRecibo.bind(null, billId),
     undefined
   )
@@ -29,7 +30,7 @@ export function PagoReciboForm({
   }, [state])
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form {...formulario} className="flex flex-col gap-5">
       <FloatingInput
         id="recibo-pagado"
         name="paidAt"

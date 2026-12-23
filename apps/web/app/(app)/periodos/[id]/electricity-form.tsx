@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, type ReactNode, useActionState, useState } from "react"
+import { Fragment, type ReactNode, useState } from "react"
 import { flushSync } from "react-dom"
 
 import { Button } from "@workspace/ui/components/button"
@@ -19,6 +19,7 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { cn } from "@workspace/ui/lib/utils"
+import { useFormulario } from "@/hooks/use-formulario"
 import { type Foto, type LugarDeFoto, lugarDeFamilia } from "@/lib/fotos"
 import type { LecturaPrevia } from "@/lib/lecturas"
 import { computeShares, restoKwh } from "@/lib/prorrateo"
@@ -196,7 +197,7 @@ export function ElectricityForm({
   /** El mes está cerrado: todo se ve y nada se cambia. */
   cerrado: boolean
 }) {
-  const [state, formAction, pending] = useActionState(action, undefined)
+  const [state, formulario, pending] = useFormulario(action, undefined)
 
   const submetered = families.filter((f) => f.hasSubmeter)
   const resto = families.find((f) => !f.hasSubmeter)
@@ -429,7 +430,7 @@ export function ElectricityForm({
 
   return (
     <form
-      action={formAction}
+      {...formulario}
       className="flex flex-col gap-6 rounded-2xl border border-transparent glass p-5 sm:p-6"
     >
       <input type="hidden" name="serviceId" value={serviceId} />

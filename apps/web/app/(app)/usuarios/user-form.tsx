@@ -1,6 +1,5 @@
 "use client"
 
-import { useActionState } from "react"
 import Link from "next/link"
 
 import { Button, buttonVariants } from "@workspace/ui/components/button"
@@ -11,6 +10,7 @@ import {
   FloatingPasswordInput,
   FloatingSelect,
 } from "@workspace/ui/components/floating-field"
+import { useFormulario } from "@/hooks/use-formulario"
 import { Role } from "@/lib/generated/prisma/enums"
 import { roleLabels } from "@/lib/labels"
 
@@ -39,10 +39,10 @@ export function UserForm({
   isEdit?: boolean
   modal?: boolean
 }) {
-  const [state, formAction, pending] = useActionState(action, undefined)
+  const [state, formulario, pending] = useFormulario(action, undefined)
 
   const form = (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form {...formulario} className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <FloatingInput
           id="name"

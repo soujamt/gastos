@@ -1,6 +1,5 @@
 "use client"
 
-import { useActionState } from "react"
 import Link from "next/link"
 
 import { Button, buttonVariants } from "@workspace/ui/components/button"
@@ -10,6 +9,7 @@ import {
   FloatingInput,
   FloatingSelect,
 } from "@workspace/ui/components/floating-field"
+import { useFormulario } from "@/hooks/use-formulario"
 import { ServiceType } from "@/lib/generated/prisma/enums"
 import { serviceTypeLabels } from "@/lib/labels"
 
@@ -33,10 +33,10 @@ export function ServiceForm({
   submitLabel: string
   modal?: boolean
 }) {
-  const [state, formAction, pending] = useActionState(action, undefined)
+  const [state, formulario, pending] = useFormulario(action, undefined)
 
   const form = (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form {...formulario} className="flex flex-col gap-5">
       <FloatingInput
         id="name"
         name="name"

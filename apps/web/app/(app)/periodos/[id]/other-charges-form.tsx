@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useEffect, useId, useState } from "react"
+import { useEffect, useId, useState } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { FloatingInput } from "@workspace/ui/components/floating-field"
@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { cn } from "@workspace/ui/lib/utils"
+import { useFormulario } from "@/hooks/use-formulario"
 import { splitEqually } from "@/lib/prorrateo"
 
 import type { OtherChargesState, saveOtherCharges } from "../actions"
@@ -79,7 +80,7 @@ export function OtherChargesForm({
   /** El mes está cerrado: todo se ve y nada se cambia. */
   cerrado: boolean
 }) {
-  const [state, formAction, pending] = useActionState(action, undefined)
+  const [state, formulario, pending] = useFormulario(action, undefined)
 
   const perFamily = services.filter((s) => s.type !== "EQUAL")
   const equal = services.filter((s) => s.type === "EQUAL")
@@ -166,9 +167,12 @@ export function OtherChargesForm({
 
   return (
     <form
-      action={formAction}
-      // Al guardar ya no hay nada que deshacer ni que recordar.
-      onSubmit={() => setAplicado(null)}
+      {...formulario}
+      onSubmit={(evento) => {
+        // Al guardar ya no hay nada que deshacer ni que recordar.
+        setAplicado(null)
+        formulario.onSubmit(evento)
+      }}
       className="flex flex-col gap-5 rounded-2xl border border-transparent glass p-5 sm:p-6"
     >
       {equal.length > 0 ? (
