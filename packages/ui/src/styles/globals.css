@@ -413,8 +413,10 @@
 }
 
 /* Borde de desplazamiento (va dentro de la cabecera pegajosa): lo que pasa por
-   debajo se desenfoca y se desvanece, sin línea divisoria. Donde el navegador
-   lo permite, aparece recién al desplazarse; arriba del todo no se ve. */
+   debajo se desenfoca y se desvanece, sin línea divisoria. El velo es casi
+   opaco hasta donde llega el texto: el gris de la ruta se lee aunque por debajo
+   pase la tarjeta oscura del dashboard. Donde el navegador lo permite, aparece
+   recién al desplazarse; arriba del todo no se ve. */
 @keyframes aparece-borde {
   from {
     opacity: 0;
@@ -428,7 +430,7 @@
   pointer-events: none;
   background-image: linear-gradient(
     to bottom,
-    color-mix(in oklch, var(--background) 72%, transparent),
+    color-mix(in oklch, var(--background) 88%, transparent) 52%,
     transparent
   );
   -webkit-backdrop-filter: blur(14px) saturate(var(--glass-saturate));

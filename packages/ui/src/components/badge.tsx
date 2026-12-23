@@ -11,7 +11,7 @@ const badgeVariants = cva(
         default: "bg-primary/15 text-primary-text",
         muted: "bg-muted text-muted-foreground",
         success: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-        warning: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+        warning: "bg-amber-500/10 text-amber-800 dark:text-amber-400",
         danger: "bg-destructive/10 text-destructive",
         outline: "border text-foreground",
       },

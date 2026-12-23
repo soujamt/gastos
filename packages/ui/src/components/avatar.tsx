@@ -5,7 +5,7 @@ import { cn } from "@workspace/ui/lib/utils"
 const tints = [
   "bg-primary/12 text-primary-text",
   "bg-blue-500/12 text-blue-700 dark:text-blue-400",
-  "bg-amber-500/12 text-amber-700 dark:text-amber-400",
+  "bg-amber-500/12 text-amber-800 dark:text-amber-400",
   "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
   "bg-violet-500/12 text-violet-700 dark:text-violet-400",
   "bg-rose-500/12 text-rose-700 dark:text-rose-400",

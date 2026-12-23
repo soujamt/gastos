@@ -59,12 +59,12 @@ export function ListaDelMes({
                     className={cn(
                       "flex size-5 shrink-0 scale-85 items-center justify-center rounded-full border-2",
                       paso === siguiente
-                        ? "border-primary"
+                        ? "border-primary-text"
                         : "border-muted-foreground/35"
                     )}
                   >
                     {paso === siguiente ? (
-                      <span className="size-2 rounded-full bg-primary" />
+                      <span className="size-2 rounded-full bg-primary-text" />
                     ) : null}
                   </span>
                 )}

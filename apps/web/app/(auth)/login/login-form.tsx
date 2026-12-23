@@ -82,7 +82,8 @@ export function LoginForm() {
           </Button>
         </form>
       </div>
-      <p className="mt-6 animate-enter text-center text-xs leading-5 text-balance text-muted-foreground [animation-delay:200ms]">
+      {/* Va sobre una de las luces: el gris secundario no se leería encima. */}
+      <p className="mt-6 animate-enter text-center text-xs leading-5 text-balance text-foreground/75 [animation-delay:200ms]">
         <IconoCandado className="mr-1 inline size-3.5 align-[-2px]" />
         Tu sesión está protegida y es exclusiva para usuarios autorizados.
       </p>

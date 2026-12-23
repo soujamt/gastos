@@ -261,9 +261,11 @@ export default async function DashboardPage() {
               </div>
             </div>
 
+            {/* La tarjeta es oscura en los dos modos: su barra toma el color de
+                fondo oscuro (`dark`), que se distingue con cualquier tema. */}
             <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/15">
               <div
-                className="h-full rounded-full bg-primary"
+                className="dark h-full rounded-full bg-primary-text"
                 style={{ width: `${collectionRate}%` }}
               />
             </div>

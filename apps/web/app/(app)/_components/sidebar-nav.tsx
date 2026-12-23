@@ -151,7 +151,12 @@ export function SidebarNav({
                     />
                     <span className="truncate">{item.label}</span>
                     {count ? (
-                      <span className="ml-auto text-[11px] text-neutral-400 tabular-nums">
+                      <span
+                        className={cn(
+                          "ml-auto text-[11px] tabular-nums",
+                          active ? "text-neutral-300" : "text-neutral-400"
+                        )}
+                      >
                         {count}
                       </span>
                     ) : null}
